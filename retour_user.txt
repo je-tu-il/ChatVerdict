@@ -1,0 +1,2 @@
+﻿[TODO MOBILE] Convertir ce projet en application native/hybride iPhone (iOS) et Samsung (Android).
+
