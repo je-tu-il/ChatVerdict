@@ -1,0 +1,86 @@
+name: Mobile Build (iOS IPA + Android APK)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare web bundle (www)
+        run: |
+          cp -r src www
+      - uses: actions/upload-artifact@v4
+        with:
+          name: www
+          path: www
+
+  android:
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: www, path: www }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Capacitor Android
+        run: |
+          mkdir -p /tmp/cap && cd /tmp/cap && npm init -y >/dev/null
+          npm i @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7
+          cp -r $GITHUB_WORKSPACE/www $GITHUB_WORKSPACE/capacitor.config.json .
+          npx cap add android
+          [ -f $GITHUB_WORKSPACE/app-icon.png ] && for d in android/app/src/main/res/mipmap-*; do cp $GITHUB_WORKSPACE/app-icon.png $d/ic_launcher.png; cp $GITHUB_WORKSPACE/app-icon.png $d/ic_launcher_round.png; rm -f $d/ic_launcher_foreground.png; done; rm -rf android/app/src/main/res/mipmap-anydpi-v26 || true
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk $GITHUB_WORKSPACE/ChatVerdict.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android-apk, path: ChatVerdict.apk }
+
+  ios:
+    needs: web
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: www, path: www }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Capacitor iOS (unsigned IPA)
+        run: |
+          mkdir -p /tmp/cap && cd /tmp/cap && npm init -y >/dev/null
+          npm i @capacitor/cli@7 @capacitor/core@7 @capacitor/ios@7
+          cp -r $GITHUB_WORKSPACE/www $GITHUB_WORKSPACE/capacitor.config.json .
+          npx cap add ios
+          npx cap sync ios
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir -p Payload && cp -r build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr $GITHUB_WORKSPACE/ChatVerdict.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: ios-ipa, path: ChatVerdict.ipa }
+
+  release:
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true, path: out }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobile-latest
+          name: Mobile build (latest)
+          prerelease: true
+          files: |
+            out/*.apk
+            out/*.ipa

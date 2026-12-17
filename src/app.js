@@ -32,22 +32,85 @@ Maxime: Pas de souci, dis-moi si tu veux qu'on se cale un autre jour alors !
 Léa: Ok`
 };
 
+const SVG_COPY = `
+    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+    </svg>
+`;
+
+const SVG_CHECK = `
+    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="20 6 9 17 4 12" />
+    </svg>
+`;
+
+let copyResetTimer = null;
+
 document.addEventListener('DOMContentLoaded', () => {
+    const chatInput = document.getElementById('chatInput');
+    if (chatInput) {
+        chatInput.value = PRESETS.toxic;
+        chatInput.addEventListener('input', () => {
+            clearError();
+            setActivePreset(null);
+        });
+    }
+
     initPresets();
     initAnalyzeButton();
     initDropzone();
-    // Run default analysis on first preset
-    runAnalysis(PRESETS.toxic);
+
+    // Run default analysis without scrolling on initial load
+    runAnalysis(PRESETS.toxic, { scroll: false });
 });
+
+function setActivePreset(presetKey) {
+    const chips = document.querySelectorAll('.preset-chip');
+    chips.forEach((chip) => {
+        const isMatch = Boolean(presetKey) && chip.dataset.preset === presetKey;
+        chip.classList.toggle('is-active', isMatch);
+        chip.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+    });
+}
+
+function showError(message) {
+    const banner = document.getElementById('inputErrorBanner');
+    const textEl = document.getElementById('inputErrorText');
+    if (banner && textEl) {
+        textEl.textContent = message;
+        banner.hidden = false;
+    }
+}
+
+function clearError() {
+    const banner = document.getElementById('inputErrorBanner');
+    const textEl = document.getElementById('inputErrorText');
+    if (banner && textEl) {
+        textEl.textContent = '';
+        banner.hidden = true;
+    }
+}
+
+function cleanLabel(label) {
+    if (!label) return '';
+    return label.replace(/\s*[\p{Extended_Pictographic}\u2600-\u27BF\uFE0F]+$/gu, '').trim();
+}
 
 function initPresets() {
     const chips = document.querySelectorAll('.preset-chip');
-    chips.forEach(chip => {
+    const chatInput = document.getElementById('chatInput');
+
+    chips.forEach((chip) => {
         chip.addEventListener('click', () => {
             const presetKey = chip.dataset.preset;
             if (PRESETS[presetKey]) {
-                document.getElementById('chatInput').value = PRESETS[presetKey];
-                runAnalysis(PRESETS[presetKey]);
+                clearError();
+                setActivePreset(presetKey);
+                if (chatInput) {
+                    chatInput.value = PRESETS[presetKey];
+                }
+                runAnalysis(PRESETS[presetKey], { scroll: true });
             }
         });
     });
@@ -55,87 +118,117 @@ function initPresets() {
 
 function initAnalyzeButton() {
     const btn = document.getElementById('btnAnalyze');
+    const chatInput = document.getElementById('chatInput');
+
+    if (!btn || !chatInput) return;
+
     btn.addEventListener('click', () => {
-        const text = document.getElementById('chatInput').value.trim();
+        const text = chatInput.value.trim();
         if (!text) {
-            alert("Veuillez coller une conversation ou choisir un exemple.");
+            showError('Veuillez coller une conversation ou choisir un exemple ci-contre.');
+            chatInput.focus();
             return;
         }
-        runAnalysis(text);
+        clearError();
+        runAnalysis(text, { scroll: true });
     });
 }
 
 function initDropzone() {
     const dropzone = document.getElementById('fileDropArea');
+    const dropText = document.getElementById('fileDropText');
     const fileInput = document.getElementById('fileInputUpload');
+    const chatInput = document.getElementById('chatInput');
 
-    if (dropzone && fileInput) {
-        dropzone.addEventListener('click', () => fileInput.click());
-        dropzone.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            dropzone.style.borderColor = 'var(--accent-pink)';
-        });
-        dropzone.addEventListener('dragleave', () => {
-            dropzone.style.borderColor = 'var(--border)';
-        });
-        dropzone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            dropzone.style.borderColor = 'var(--border)';
-            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-                readFile(e.dataTransfer.files[0]);
-            }
-        });
+    if (!dropzone || !fileInput) return;
 
-        fileInput.addEventListener('change', (e) => {
-            if (e.target.files && e.target.files[0]) {
-                readFile(e.target.files[0]);
-            }
-        });
-    }
+    dropzone.addEventListener('click', () => fileInput.click());
+
+    dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('is-dragover');
+    });
+
+    dropzone.addEventListener('dragleave', () => {
+        dropzone.classList.remove('is-dragover');
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('is-dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            readFile(e.dataTransfer.files[0]);
+        }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+            readFile(e.target.files[0]);
+        }
+    });
 
     function readFile(file) {
         const reader = new FileReader();
         reader.onload = (e) => {
-            document.getElementById('chatInput').value = e.target.result;
-            runAnalysis(e.target.result);
+            const content = typeof e.target.result === 'string' ? e.target.result : '';
+            clearError();
+            setActivePreset(null);
+            if (chatInput) {
+                chatInput.value = content;
+            }
+            if (dropText) {
+                dropText.textContent = `Fichier chargé : ${file.name}`;
+            }
+            runAnalysis(content, { scroll: true });
         };
         reader.readAsText(file);
     }
 }
 
-function runAnalysis(rawText) {
+function runAnalysis(rawText, { scroll = true } = {}) {
     const messages = parseConversation(rawText);
     if (messages.length < 2) {
-        alert("La conversation doit comporter au moins 2 messages échangés entre 2 personnes.");
+        showError('La conversation doit comporter au moins 2 messages échangés entre 2 personnes.');
         return;
     }
 
     const result = analyzeConversation(messages);
     if (!result) {
-        alert("Impossible de déterminer 2 participants distincts (format: Prénom: Message).");
+        showError('Impossible de déterminer 2 participants distincts (format attendu : Prénom: Message).');
         return;
     }
 
-    renderDashboard(result, messages);
+    clearError();
+    renderDashboard(result, messages, { scroll });
 }
 
-function renderDashboard(res, messages) {
+function renderDashboard(res, messages, { scroll = true } = {}) {
     const resultsContainer = document.getElementById('resultsSection');
     resultsContainer.style.display = 'block';
 
     // 1. Metric Gauges
     document.getElementById('toxicScoreValue').textContent = `${res.toxicity.score}%`;
-    document.getElementById('toxicLevelBadge').textContent = res.toxicity.level;
+    document.getElementById('toxicLevelBadge').textContent = cleanLabel(res.toxicity.level);
+    const toxicBar = document.getElementById('toxicBarFill');
+    if (toxicBar) toxicBar.style.width = `${res.toxicity.score}%`;
 
     document.getElementById('compatScoreValue').textContent = `${res.compatibility.score}%`;
-    document.getElementById('compatVerdictLabel').textContent = res.compatibility.verdict;
+    document.getElementById('compatVerdictLabel').textContent = cleanLabel(res.compatibility.verdict);
+    const compatBar = document.getElementById('compatBarFill');
+    if (compatBar) compatBar.style.width = `${res.compatibility.score}%`;
 
     // 2. Tribunal: Qui a tort ?
     const t = res.tribunal;
     document.getElementById('tribunalLabelP1').textContent = `${t.p1Name} (${t.p1Fault}%)`;
     document.getElementById('tribunalLabelP2').textContent = `${t.p2Name} (${t.p2Fault}%)`;
-    document.getElementById('tribunalBarP1').style.width = `${t.p1Fault}%`;
-    document.getElementById('tribunalBarP2').style.width = `${t.p2Fault}%`;
+
+    const barP1 = document.getElementById('tribunalBarP1');
+    const barP2 = document.getElementById('tribunalBarP2');
+    barP1.style.width = `${t.p1Fault}%`;
+    barP2.style.width = `${t.p2Fault}%`;
+    barP1.textContent = t.p1Fault >= 14 ? `${t.p1Fault}%` : '';
+    barP2.textContent = t.p2Fault >= 14 ? `${t.p2Fault}%` : '';
+
     document.getElementById('tribunalSummaryText').textContent = t.verdictSummary;
 
     const provocEl = document.getElementById('firstProvocationCard');
@@ -163,17 +256,59 @@ function renderDashboard(res, messages) {
     // 5. Reconciliation Message
     document.getElementById('reconciliationScriptText').textContent = res.reconciliationScript;
     const btnCopy = document.getElementById('btnCopyReconciliation');
-    btnCopy.onclick = () => {
-        navigator.clipboard.writeText(res.reconciliationScript);
-        btnCopy.textContent = "✅ Copié dans le presse-papier !";
-        setTimeout(() => { btnCopy.textContent = "📋 Copier le message d'apaisement"; }, 2500);
+    resetCopyButton(btnCopy);
+
+    btnCopy.onclick = async () => {
+        try {
+            await navigator.clipboard.writeText(res.reconciliationScript);
+            btnCopy.classList.add('is-copied');
+            btnCopy.innerHTML = `${SVG_CHECK}<span>Copié dans le presse-papier</span>`;
+        } catch {
+            btnCopy.innerHTML = `${SVG_CHECK}<span>Sélectionnez et copiez le texte ci-dessus</span>`;
+        }
+
+        if (copyResetTimer) clearTimeout(copyResetTimer);
+        copyResetTimer = setTimeout(() => resetCopyButton(btnCopy), 2500);
     };
 
     // 6. Styled Chat Stream Bubbles
     renderChatStream(messages, res.participants);
 
-    // Scroll smoothly to results
-    resultsContainer.scrollIntoView({ behavior: 'smooth' });
+    if (scroll) {
+        const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        resultsContainer.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+    }
+}
+
+function resetCopyButton(btnCopy) {
+    if (!btnCopy) return;
+    btnCopy.classList.remove('is-copied');
+    btnCopy.innerHTML = `${SVG_COPY}<span id="copyBtnLabel">Copier le message d'apaisement</span>`;
+}
+
+function createFlagItem(flag, variant) {
+    const item = document.createElement('div');
+    item.className = 'flag-item';
+
+    const header = document.createElement('div');
+    header.className = 'flag-item-header';
+
+    const typeSpan = document.createElement('span');
+    typeSpan.className = variant === 'red' ? 'flag-type-red' : 'flag-type-green';
+    typeSpan.textContent = flag.type;
+
+    const senderSpan = document.createElement('span');
+    senderSpan.className = 'flag-sender';
+    senderSpan.textContent = `par ${flag.sender}`;
+
+    header.append(typeSpan, senderSpan);
+
+    const quote = document.createElement('div');
+    quote.className = 'flag-quote';
+    quote.textContent = `« ${flag.quote} »`;
+
+    item.append(header, quote);
+    return item;
 }
 
 function renderFlagsList(res) {
@@ -188,31 +323,21 @@ function renderFlagsList(res) {
     const allGreens = [...res.stats[p1].greenFlags, ...res.stats[p2].greenFlags];
 
     if (allReds.length === 0) {
-        redContainer.innerHTML = '<div style="color: var(--accent-green); font-size: 0.9rem;">✨ Aucun drapeau rouge détecté ! Communication respectueuse.</div>';
+        const empty = document.createElement('p');
+        empty.className = 'flag-empty flag-empty-good';
+        empty.textContent = 'Aucun drapeau rouge détecté. Communication respectueuse.';
+        redContainer.appendChild(empty);
     } else {
-        allReds.forEach(rf => {
-            const div = document.createElement('div');
-            div.className = 'flag-item';
-            div.innerHTML = `
-                <div style="font-weight: 700; color: var(--accent-red);">🚩 ${rf.type} <span style="font-size: 0.75rem; color: var(--text-muted);">par ${rf.sender}</span></div>
-                <div class="flag-quote">« ${rf.quote} »</div>
-            `;
-            redContainer.appendChild(div);
-        });
+        allReds.forEach((rf) => redContainer.appendChild(createFlagItem(rf, 'red')));
     }
 
     if (allGreens.length === 0) {
-        greenContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 0.9rem;">Peu de marqueurs d\'empathie explicites dans cet échange.</div>';
+        const empty = document.createElement('p');
+        empty.className = 'flag-empty';
+        empty.textContent = "Peu de marqueurs d'empathie explicites dans cet échange.";
+        greenContainer.appendChild(empty);
     } else {
-        allGreens.forEach(gf => {
-            const div = document.createElement('div');
-            div.className = 'flag-item';
-            div.innerHTML = `
-                <div style="font-weight: 700; color: var(--accent-green);">🟢 ${gf.type} <span style="font-size: 0.75rem; color: var(--text-muted);">par ${gf.sender}</span></div>
-                <div class="flag-quote">« ${gf.quote} »</div>
-            `;
-            greenContainer.appendChild(div);
-        });
+        allGreens.forEach((gf) => greenContainer.appendChild(createFlagItem(gf, 'green')));
     }
 }
 
@@ -222,14 +347,23 @@ function renderChatStream(messages, participants) {
 
     const firstSender = participants[0];
 
-    messages.forEach(m => {
-        const isLeft = (m.sender === firstSender);
+    messages.forEach((m) => {
+        const isLeft = m.sender === firstSender;
         const bubble = document.createElement('div');
         bubble.className = `chat-bubble ${isLeft ? 'bubble-left' : 'bubble-right'}`;
-        bubble.innerHTML = `
-            <div class="bubble-sender">${m.sender}</div>
-            <div>${m.text.replace(/\n/g, '<br>')}</div>
-        `;
+
+        const senderEl = document.createElement('div');
+        senderEl.className = 'bubble-sender';
+        senderEl.textContent = m.sender;
+
+        const bodyEl = document.createElement('div');
+        const lines = m.text.split('\n');
+        lines.forEach((line, index) => {
+            if (index > 0) bodyEl.appendChild(document.createElement('br'));
+            bodyEl.appendChild(document.createTextNode(line));
+        });
+
+        bubble.append(senderEl, bodyEl);
         container.appendChild(bubble);
     });
 }

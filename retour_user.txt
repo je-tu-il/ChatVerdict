@@ -1,2 +1,3 @@
 ﻿[TODO MOBILE] Convertir ce projet en application native/hybride iPhone (iOS) et Samsung (Android).
 
+[FAIT 2026-12-17] Conversion mobile via Capacitor : workflow .github/workflows/mobile.yml -> IPA iOS (non signée) + APK Android, publiés en pré-release "mobile-latest".
