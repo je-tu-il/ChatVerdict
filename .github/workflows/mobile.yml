@@ -64,7 +64,7 @@ jobs:
           npx cap add ios
           npx cap sync ios
           cd ios/App
-          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
           mkdir -p Payload && cp -r build/Build/Products/Release-iphoneos/App.app Payload/
           zip -qr $GITHUB_WORKSPACE/ChatVerdict.ipa Payload
       - uses: actions/upload-artifact@v4
