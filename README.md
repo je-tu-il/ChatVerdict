@@ -1,34 +1,12 @@
-# ⚖️ ChatVerdict — Analyseur de Conversations & Tribunal de Couple
+# ChatVerdict
 
-Application web d'analyse psychologique et comportementale pour conversations **WhatsApp**, **Instagram** et **SMS**.
+Importe une conversation, vois qui a envenimé la discussion.
 
----
+- **WhatsApp** : « Exporter la discussion », puis choisir ChatVerdict dans la liste. L'application s'ouvre sur le verdict.
+- **Instagram** : export officiel au format JSON (le fichier ZIP est lu directement).
+- **SMS** : fichier XML de SMS Backup & Restore sur Android, texte collé sur iPhone.
 
-## ✨ Fonctionnalités Principales
+Tout est calculé sur le téléphone. Réflexion sur l'ajout d'une IA : [docs/IA.md](docs/IA.md).
 
-- **🎯 Indice de Compatibilité & Love Score (0 à 100%)** : Évaluation de la réciprocité, de la synchronisation des efforts et de la complicité.
-- **🧪 Toximètre & Détecteur de Red Flags** : Identification automatique du gaslighting, passif-agressif, chantages affectifs et insultes avec citations exactes.
-- **⚖️ Tribunal du Chat — Qui a Tort ?** : Calcul impartial des pourcentages de responsabilité et détection de la première étincelle / provocation.
-- **🚻 Perspectives Fille vs Gars** : Décodage du ressenti profond et du sous-texte inconscient de chaque partie avec conseils ciblés.
-- **💌 Message d'Apaisement Prêt à l'Emploi** : Script de désamorçage d'ego généré sur mesure avec bouton de copie en 1 clic.
-- **💬 Transcription Visuelle Immersive** : Affichage esthétique de l'échange sous forme de bulles de chat façon messagerie moderne.
-
----
-
-## 🚀 Démarrage Rapide
-
-Double-cliquer sur `Lancer_Projet.bat` ou lancer :
-
-```bash
-node server.js
-```
-
-Puis ouvrir [http://localhost:8097](http://localhost:8097) dans votre navigateur.
-
----
-
-## 🧪 Tests Unitaires
-
-```bash
-node --test tests/*.test.js
-```
+`src/parser.js` lit les formats, `src/analyzer.js` rend le verdict, `mobile/` branche le partage iPhone et Android.
+Lancer : `node server.js`, puis http://localhost:8097. Tests : `npm test`.

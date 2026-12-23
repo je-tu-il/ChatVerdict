@@ -1,7 +1,7 @@
 {
   "name": "chatverdict",
   "version": "1.0.0",
-  "description": "Analyseur de conversations WhatsApp et Instagram : compatibilité, détection de toxicité, tribunal qui a tort et perspectives fille/gars",
+  "description": "Importe une conversation WhatsApp, Instagram ou SMS et vois qui a envenimé la discussion",
   "type": "module",
   "main": "server.js",
   "scripts": {

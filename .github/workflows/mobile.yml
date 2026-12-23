@@ -18,7 +18,7 @@ jobs:
           node-version: '22'
       - name: Prepare web bundle (www)
         run: |
-          cp -r src www
+          node --test tests/*.test.js && cp -r src www
       - uses: actions/upload-artifact@v4
         with:
           name: www
@@ -38,9 +38,11 @@ jobs:
       - name: Capacitor Android
         run: |
           mkdir -p /tmp/cap && cd /tmp/cap && npm init -y >/dev/null
-          npm i @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7
+          npm i @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7 @capacitor/app@7 @capacitor/filesystem@7 @capacitor/share@7
           cp -r $GITHUB_WORKSPACE/www $GITHUB_WORKSPACE/capacitor.config.json .
           npx cap add android
+          cp $GITHUB_WORKSPACE/mobile/MainActivity.java android/app/src/main/java/com/jetuil/chatverdict/MainActivity.java
+          python3 $GITHUB_WORKSPACE/mobile/android-manifest.py android/app/src/main/AndroidManifest.xml
           [ -f $GITHUB_WORKSPACE/app-icon.png ] && for d in android/app/src/main/res/mipmap-*; do cp $GITHUB_WORKSPACE/app-icon.png $d/ic_launcher.png; cp $GITHUB_WORKSPACE/app-icon.png $d/ic_launcher_round.png; rm -f $d/ic_launcher_foreground.png; done; rm -rf android/app/src/main/res/mipmap-anydpi-v26 || true
           cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk $GITHUB_WORKSPACE/ChatVerdict.apk
@@ -59,9 +61,10 @@ jobs:
       - name: Capacitor iOS (unsigned IPA)
         run: |
           mkdir -p /tmp/cap && cd /tmp/cap && npm init -y >/dev/null
-          npm i @capacitor/cli@7 @capacitor/core@7 @capacitor/ios@7
+          npm i @capacitor/cli@7 @capacitor/core@7 @capacitor/ios@7 @capacitor/app@7 @capacitor/filesystem@7 @capacitor/share@7
           cp -r $GITHUB_WORKSPACE/www $GITHUB_WORKSPACE/capacitor.config.json .
           npx cap add ios
+          bash $GITHUB_WORKSPACE/mobile/ios-plist.sh ios/App/App/Info.plist
           npx cap sync ios
           cd ios/App
           xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build

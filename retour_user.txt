@@ -1,3 +1,6 @@
 ﻿[TODO MOBILE] Convertir ce projet en application native/hybride iPhone (iOS) et Samsung (Android).
 
 [FAIT 2026-12-17] Conversion mobile via Capacitor : workflow .github/workflows/mobile.yml -> IPA iOS (non signée) + APK Android, publiés en pré-release "mobile-latest".
+
+
+[FAIT 2026-12-23] Interface refaite, tutoriels iPhone/Android, WhatsApp envoie la discussion directement à l'application, lecture des ZIP, verdict basé sur les vrais messages. Réflexion IA dans docs/IA.md.
