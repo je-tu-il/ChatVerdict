@@ -67,3 +67,28 @@ test('captures : côtés, bulles, prénom, répétitions', () => {
   const two = readCapture([l('Laisse tomber', .5, .15), l('Sympa', .06, .25)]);
   assert.deepEqual(joinCaptures([one, two]).messages.map(m => [m.sender, m.text]), [['Léa', 'Tu rentres quand ?'], ['Moi', 'Laisse tomber'], ['Léa', 'Sympa']]);
 });
+import fs from 'node:fs'; import { createBrain } from '../src/brain.js'; import { aimed, readTone } from '../src/tone.js';
+const file = f => fs.readFileSync(new URL('../src/model/' + f, import.meta.url));
+const bin = file('tone.bin'), judge = createBrain(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length), file('vocab.txt').toString('utf8'));
+test('modèle local : agressif ou pas', () => {
+  for (const t of ["t'es une ordure", 'sans moi tu serais rien', 'tu me répugnes']) assert.ok(judge(t) > .7, `${t} ${judge(t)}`);
+  for (const t of ["je t'aime mon cœur ❤️", 'tu fais quoi', 'ok', 'tu rentres à quelle heure ce soir ?', 'merci pour hier', "tu peux acheter du pain s'il te plaît"]) assert.ok(judge(t) < .5, `${t} ${judge(t)}`);
+  assert.ok(judge('a'.repeat(5000)) >= 0 && judge('') >= 0);
+});
+test('le ton ne juge que ce qui vise l\'autre, et change le verdict', async () => {
+  assert.ok(aimed('tu me fatigues') && aimed('quel boulet') && !aimed('mon chef est un abruti fini vraiment') && !aimed('je me sens nul'));
+  const talk = [['A', 'coucou ça va ?'], ['B', "t'es une ordure"], ['A', "pourquoi tu dis ça, j'ai rien fait"], ['B', 'tu me répugnes'], ['A', 'on peut en parler ?'], ['B', 'sans moi tu serais rien']].map(([sender, text]) => ({ sender, text }));
+  const scores = new Map(); assert.ok(await readTone(talk, scores, () => {}, judge));
+  assert.ok(!scores.has("t'es con"));
+  const before = analyze(talk), after = analyze(talk, scores);
+  const b = r => r.sides.find(s => s.name === 'B');
+  assert.ok(b(after).harsh > b(before).harsh); assert.equal(after.worst.name, 'B'); assert.equal(after.sides.find(s => s.name === 'A').harsh, 0);
+});
+test('sans le modèle, le verdict marche comme avant', async () => {
+  const m = [{ sender: 'A', text: 'tu as mangé ?' }, { sender: 'B', text: 'dégage' }];
+  assert.equal(await readTone(m, new Map()), false); assert.equal(analyze(m, new Map()).worst.name, 'B');
+});
+test('une insulte sur quelqu\'un d\'autre ne compte pas', () => {
+  const harsh = text => analyze([{ sender: 'A', text }, { sender: 'B', text: 'ah' }]).sides.find(s => s.name === 'A').harsh;
+  assert.equal(harsh('le prof est un connard'), 0); assert.ok(harsh('connard') > 0); assert.ok(harsh("la vérité est que t'es un connard") > 0);
+});

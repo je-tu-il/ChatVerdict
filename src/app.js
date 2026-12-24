@@ -1,5 +1,6 @@
 import { parseText, parseFile } from './parser.js';
 import { analyze, since, LABEL } from './analyzer.js';
+import { readTone } from './tone.js';
 import { readCapture, joinCaptures } from './captures.js';
 
 const $ = id => document.getElementById(id);
@@ -98,7 +99,17 @@ function receive(talks) {
 async function readBuffer(buf, name) { try { receive(await parseFile(buf, name)); } catch { fail('Ce fichier est illisible. Réessaie l\'export.'); } }
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) readBuffer(await f.arrayBuffer(), f.name); };
 
-function open(t) { talk = t; days = since(t.messages, 7).length >= 6 ? 7 : 0; result(); }
+async function open(t) { talk = t; talk.tone = new Map(); days = since(t.messages, 7).length >= 6 ? 7 : 0; await judge(); }
+/* Lit le ton des messages de la période, puis affiche le verdict */
+async function judge() {
+  const mine = talk, bar = (n, all) => {
+    if (talk !== mine) return;
+    if (!$('reading')) { $('guide').innerHTML = `<h2>Lecture du ton</h2><progress id="reading"></progress><p class="note">Un petit modèle lit les messages sur ton téléphone. Rien n'est envoyé.</p>`; show('guide'); }
+    $('reading').max = all; $('reading').value = n;
+  };
+  await readTone(since(mine.messages, days), mine.tone, bar);
+  if (talk === mine) result();
+}
 
 /* --- Verdict ------------------------------------------------------------------------------------- */
 const wait = ms => ms == null ? '–' : ms < 6e4 ? '1 min' : ms < 36e5 ? Math.round(ms / 6e4) + ' min' : Math.round(ms / 36e5) + ' h';
@@ -107,7 +118,7 @@ const day = at => at ? new Date(at).toLocaleDateString('fr-FR', { day: 'numeric'
 const HEALTH = [[25, 'Explosif'], [45, 'Tendu'], [65, 'Fragile'], [82, 'Plutôt sain'], [101, 'Très sain']];
 function headline(r) {
   const w = r.worst, x = r.best.name, top = Object.entries(w.byKind).sort((p, q) => q[1] - p[1])[0]?.[0];
-  const how = { threat: 'menace', insult: 'insulte', contempt: 'rabaisse', doubt: 'fait douter l\'autre', guilt: 'culpabilise', control: 'cherche à contrôler', blame: 'accuse en bloc', wall: 'ferme la discussion' }[top] || 'laisse l\'autre sans réponse';
+  const how = { threat: 'menace', insult: 'insulte', contempt: 'rabaisse', doubt: 'fait douter l\'autre', guilt: 'culpabilise', control: 'cherche à contrôler', blame: 'accuse en bloc', wall: 'ferme la discussion', tone: 'parle mal à l\'autre' }[top] || 'laisse l\'autre sans réponse';
   return {
     calm: ['Personne n\'a tort', 'Aucun mot blessant sur cette période. Voici quand même qui porte la conversation.'],
     even: ['Match nul', `Vous vous êtes rendu coup pour coup. ${w.name} ${how}, ${x} ne laisse rien passer.`],
@@ -117,7 +128,7 @@ function headline(r) {
   }[r.verdict];
 }
 function result() {
-  const r = analyze(since(talk.messages, days)) || analyze(talk.messages);
+  const r = analyze(since(talk.messages, days), talk.tone) || analyze(talk.messages, talk.tone);
   const [a, b] = r.sides, cls = n => n === a.name ? 'a' : 'b', calm = r.verdict === 'calm';
   const [title, why] = headline(r), left = calm ? a.effort : a.fault, right = 100 - left;
   const bubble = p => `<p class="said ${cls(p.who)}">${esc(cut(p.text))}</p><p class="why ${cls(p.who)}">${esc(p.who)}, ${p.why.toLowerCase()}${p.first ? ', premier coup' : ''}</p>`;
@@ -149,7 +160,7 @@ function result() {
         .map(([l, x, y]) => `<tr><th scope="row">${l}</th><td>${x}</td><td>${y}</td></tr>`).join('')}</tbody></table>
     ${r.others > 0 ? `<p class="note">Groupe : seules les deux personnes les plus actives sont comparées.</p>` : ''}
     ${r.doubts.length ? `<p class="note">${r.doubts.length} phrase${r.doubts.length > 1 ? 's' : ''} dure${r.doubts.length > 1 ? 's' : ''} prise${r.doubts.length > 1 ? 's' : ''} pour une blague ou une citation, donc peu comptée${r.doubts.length > 1 ? 's' : ''}.</p>` : ''}
-    <p class="note">Calculé à partir des mots écrits. L'ironie et ce qui s'est passé en dehors des messages lui échappent.</p>
+    <p class="note">Calculé sur ton téléphone à partir des mots écrits. L'ironie et ce qui s'est passé en dehors des messages lui échappent.</p>
     <button class="main" data-share>Partager le verdict</button><button class="link" data-home>Autre conversation</button>`;
   $('verdict').querySelector('[data-share]').onclick = () => share(`ChatVerdict : ${title}. ${calm ? '' : `${a.name} ${a.fault} %, ${b.name} ${b.fault} %. `}État de la relation : ${r.health}/100.`);
   show('verdict');
@@ -163,11 +174,11 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.guide) guide(d.guide);
   else if (d.phone) { phone = d.phone; guide(d.id); }
-  else if ('home' in d) show('home');
+  else if ('home' in d) { talk = null; show('home'); }
   else if ('file' in d) $('file').click();
   else if ('shots' in d) $('shots').click();
   else if ('whatsapp' in d) location.href = 'whatsapp://';
-  else if ('days' in d) { days = +d.days; const y = scrollY; result(); scrollTo(0, y); }
+  else if ('days' in d) { days = +d.days; const y = scrollY; judge().then(() => scrollTo(0, y)); }
   else if ('paste' in d) { const t = parseText($('text').value); if (t.length) receive(t); else { $('paste-error').textContent = 'Il faut deux prénoms différents, un message par ligne.'; $('paste-error').hidden = false; } }
 });
 

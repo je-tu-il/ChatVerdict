@@ -1,0 +1,11 @@
+Modèle de ton de ChatVerdict (tone.bin, vocab.txt)
+
+Dérivé de gravitee-io/bert-tiny-toxicity (https://huggingface.co/gravitee-io/bert-tiny-toxicity),
+licence CreativeML Open RAIL++-M, lui-même issu de BERT-tiny (prajjwal1/bert-tiny, licence MIT).
+Modifié : réentraîné sur des phrases françaises écrites pour ce projet (scripts/phrases.py) et sur le jeu
+textdetox/multilingual_toxicity_dataset (licence OpenRAIL++), puis converti en 8 bits.
+
+Ce modèle reste soumis à la licence Open RAIL++-M, y compris ses restrictions d'usage (annexe A) :
+https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md
+En particulier, il ne doit pas servir à harceler, à nuire, ni à décider seul de quelque chose qui touche
+aux droits d'une personne. Il se trompe : son avis est indicatif.

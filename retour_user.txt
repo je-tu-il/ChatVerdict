@@ -7,3 +7,6 @@
 
 
 [FAIT 2026-12-24] Algorithme réécrit (verdicts plus tranchés et détaillés), import de captures d'écran lues sur le téléphone, second avis IA préparé mais pas branché (docs/IA.md).
+
+
+[FAIT 2026-12-24] Petit modèle d'IA local (4,7 Mo, hors ligne) qui repère le ton agressif : 48 phrases dures sur 60 au lieu de 6, sans fausse alerte de plus (docs/IA.md). Reste : à essayer sur un vrai téléphone.

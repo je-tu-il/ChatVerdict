@@ -1,5 +1,6 @@
-/* Verdict calculé sur le téléphone, sans IA.
-   1. Chaque message est comparé à des familles de phrases blessantes, pondérées.
+/* Verdict calculé sur le téléphone, sans rien envoyer.
+   1. Chaque message est comparé à des familles de phrases blessantes, pondérées ; un petit modèle local
+      (tone.js) juge le ton des autres.
    2. Le contexte corrige le poids : blague, citation, riposte, premier coup.
    3. Le comportement compte aussi : questions ignorées, réponses sèches, silences, excuses, relances.
    4. Ce qui reste ambigu part dans « doubts », la seule chose qu'une IA aurait à relire. */
@@ -16,7 +17,9 @@ export const HARSH = [
   ['blame', 'Accuse en bloc', 12, re("tu (?:me |m'?|te |t'?)?(?:fais|dis|oublies|écoutes|écoute|réponds|comprends|penses|aides|demandes)(?: \\p{L}+)? (?:toujours|jamais)|t'?(?:es|as|oublies|écoutes) (?:toujours|jamais)|(?:c'?est )?toujours pareil|toujours la même chose|comme d'?hab(?:itude)?|une fois de plus|encore une fois tu")],
   ['wall', 'Ferme la discussion', 12, re("pas mon problème|laisse[- ]?(?:tomber|moi)|fais ce que tu veux|comme tu veux|fais comme tu veux|peu importe|parler à un mur|j'?ai pas (?:le temps|envie) (?:pour|de)|m'?en (?:fous|fiche|bats les couilles)|osef|balec|j'?ai rien à te dire|fin de (?:la )?discussion|c'?est bon (?:stop|arrête|lâche)|lâche[- ]moi|arrête de me parler|on en reparlera pas")]
 ];
-export const LABEL = Object.fromEntries(HARSH.map(([k, l]) => [k, l]));
+/* Repéré par le modèle local (tone.js), pas par une phrase connue : on est moins sûr, donc plus léger */
+const TONE = ['tone', 'Ton agressif', 15], SURE = .7;
+export const LABEL = Object.fromEntries([...HARSH, TONE].map(([k, l]) => [k, l]));
 
 const REAL_SORRY = re("je suis (?:vraiment |tellement )?désolée?|désolée?|dsl|pardon|excuse[- ]moi|je m'?excuse|c'?est (?:de )?ma faute|j'?ai eu tort|t'?as raison|tu as raison");
 const FAKE_SORRY = re("(?:désolée?|dsl|pardon|je m'?excuse)[^.!?\\n]{0,24}(?:mais|si tu (?:l'?as|t'?es|prends|le prends)|que tu (?:le )?prennes)");
@@ -24,6 +27,8 @@ const LOVE = re("je t'?aime|jtm|tu me manques|mon (?:amour|coeur|cœur|bébé)|m
 const REPAIR = re("je comprends|on en parle|on peut (?:en )?parler|je t'?écoute|explique[- ]moi|dis[- ]moi ce qui|on se calme|je veux pas qu'?on se (?:dispute|prenne)|qu'?est[- ]ce que je peux faire|on trouve une solution|t'?es d'?accord|tu en penses quoi");
 const JOKE = /mdr+|ptdr+|\blol\b|haha|hihi|xptdr|😂|🤣|😜|😅|😹|je (?:rigole|plaisante|blague)/i;
 const QUOTE = /(?:tu m'?(?:as|avais)|il m'?a|elle m'?a|tu me|quand tu|on m'?a) (?:dit|traitée?|dis|traites|appelée?|écrit)|[«"“]/i;
+/* « Le prof est un connard » : on parle de quelqu'un d'autre */
+const THIRD = re("(?:ils?|elles?|(?:le|la|mon|ma|ce|cette|son|sa) \\p{L}+) (?:est|était|sont|étaient)"), YOU = re("tu|toi|te|ta|ton|tes|t['’]\\p{L}+");
 const DRY = /^(?:ok(?:ay)?|oui|non|ouais|mouais|nn|k+|bref|super|cool|bah|rien|si tu veux|d'accord|dac|hm+|👍|🙄|😒)[ .!]*$/iu;
 const HOUR = 3600e3;
 
@@ -35,7 +40,8 @@ const shouts = s => { const l = s.replace(/[^\p{L}]/gu, ''); return l.length >= 
 const blank = name => ({ name, messages: 0, words: 0, harsh: 0, hits: 0, byKind: {}, sorry: 0, fakeSorry: 0, love: 0, repair: 0,
   starts: 0, delays: [], asked: 0, ignored: 0, dry: 0, ghosts: 0, shouts: 0, doubles: 0, firstBlood: 0, longest: '' });
 
-export function analyze(messages) {
+/* `tone` : note d'agressivité par texte (0 à 1), facultative */
+export function analyze(messages, tone = null) {
   const count = {};
   for (const m of messages) count[m.sender] = (count[m.sender] || 0) + 1;
   const pair = Object.keys(count).sort((a, b) => count[b] - count[a]).slice(0, 2);
@@ -72,8 +78,8 @@ export function analyze(messages) {
     if (REPAIR.test(m.text)) { s.repair++; if (talk.hits.length) talk.calmedBy ||= m.sender; }
 
     // Un même message ne compte qu'une fois, pour sa phrase la plus dure
-    const hit = HARSH.find(([, , , r]) => r.test(m.text));
-    if (!hit) return;
+    const hit = HARSH.find(([, , , r]) => r.test(m.text)) || (tone?.get(m.text) >= SURE ? TONE : null);
+    if (!hit || (THIRD.test(m.text) && !YOU.test(m.text))) return;
     let weight = hit[2];
     const joke = JOKE.test(m.text) || (next && next.sender !== m.sender && JOKE.test(next.text));
     const quoted = QUOTE.test(m.text);
@@ -155,7 +161,8 @@ const ADVICE = {
   threat: 'Retire la menace. Aucune discussion ne tient tant qu\'elle est là.', insult: 'Excuse-toi pour le mot, sans ajouter « mais ».',
   contempt: 'Parle de ce qui s\'est passé, pas de la valeur de l\'autre.', doubt: 'Remplace « tu te fais des films » par « raconte-moi comment tu l\'as vécu ».',
   guilt: 'Demande clairement ce dont tu as besoin.', control: 'Dis ce qui t\'inquiète au lieu de demander des comptes.',
-  blame: 'Oublie « toujours » et « jamais » : cite un seul fait, daté.', wall: 'Si tu as besoin d\'une pause, donne l\'heure à laquelle tu reviens en parler.'
+  blame: 'Oublie « toujours » et « jamais » : cite un seul fait, daté.', wall: 'Si tu as besoin d\'une pause, donne l\'heure à laquelle tu reviens en parler.',
+  tone: 'Relis tes messages à voix haute : dirais-tu ça en face ?'
 };
 function advise(s) {
   const top = Object.entries(s.byKind).sort((x, y) => y[1] - x[1])[0];

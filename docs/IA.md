@@ -1,6 +1,28 @@
-# Faut-il une clé Google AI Studio ?
+# L'IA dans ChatVerdict
 
-Aujourd'hui le verdict est calculé sur le téléphone, par reconnaissance de phrases. C'est gratuit et privé, mais l'ironie et le contexte lui échappent. Une IA ferait nettement mieux.
+## Un petit modèle local (en place)
+
+Un réseau de neurones de 4,7 Mo tourne dans l'application, sans Internet ni clé. Il lit les messages qui s'adressent à l'autre et que les phrases connues n'ont pas reconnus, et note leur agressivité. Au-delà de 0,7, le message compte comme « Ton agressif », avec un poids léger.
+
+Mesuré sur 122 phrases absentes de l'entraînement (60 agressives, 62 ordinaires) :
+
+| | Agressives repérées | Ordinaires accusées à tort |
+|---|---|---|
+| Phrases connues seules | 6 sur 60 | 4 sur 62 |
+| Avec le modèle local | 48 sur 60 | 4 sur 62 |
+
+C'est un petit test, écrit par nous : l'ordre de grandeur compte, pas la décimale. Le modèle rate encore les piques indirectes (« t'es aussi utile qu'une porte »), l'ironie, et ne connaît pas l'histoire du couple.
+
+- Au plus 400 messages lus par période, les plus récents d'abord. Compter quelques secondes, avec une barre d'avancement.
+- Si le modèle ne se charge pas, le verdict se calcule comme avant.
+- Le refaire : `scripts/phrases.py` (phrases d'entraînement inventées, aucune vraie conversation), puis `scripts/build-model.py`.
+- Licence : `src/model/LICENCE.txt`. Elle autorise l'usage commercial mais impose des restrictions d'usage à recopier.
+
+La suite concerne une IA plus puissante, en ligne, qui comprendrait le contexte. Rien n'est branché.
+
+## Faut-il en plus une clé Google AI Studio ?
+
+Le calcul local est gratuit et privé, mais l'ironie et le contexte lui échappent. Une grande IA ferait mieux.
 
 ## Réponse courte
 
@@ -24,7 +46,7 @@ Hypothèse : 500 messages, soit environ 15 000 jetons envoyés et 800 reçus. R�
 
 Avant l'envoi, un écran doit dire clairement que la conversation quitte le téléphone. La phrase « Ta conversation reste sur ton téléphone » devra alors changer.
 
-## Ce que fait déjà l'algorithme, sans IA
+## Ce que fait déjà l'algorithme, sans modèle
 
 - Huit familles de phrases blessantes, pondérées : menace, insulte, mépris, faire douter, culpabiliser, contrôler, accuser en bloc, fermer la discussion.
 - Le contexte corrige le poids : blague (« mdr »), citation (« tu m'as traité de… »), riposte, premier coup, majuscules.
