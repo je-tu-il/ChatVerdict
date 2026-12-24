@@ -24,9 +24,17 @@ Hypothèse : 500 messages, soit environ 15 000 jetons envoyés et 800 reçus. R�
 
 Avant l'envoi, un écran doit dire clairement que la conversation quitte le téléphone. La phrase « Ta conversation reste sur ton téléphone » devra alors changer.
 
-## Ce que cela débloque
+## Ce que fait déjà l'algorithme, sans IA
 
-Les SMS d'iPhone : l'utilisateur envoie des captures d'écran, l'IA lit les bulles. C'est la seule voie simple, car l'iPhone n'exporte pas les SMS.
+- Huit familles de phrases blessantes, pondérées : menace, insulte, mépris, faire douter, culpabiliser, contrôler, accuser en bloc, fermer la discussion.
+- Le contexte corrige le poids : blague (« mdr »), citation (« tu m'as traité de… »), riposte, premier coup, majuscules.
+- Le comportement compte : questions ignorées, réponses sèches, silences, excuses sincères ou « désolé mais ».
+- Les captures d'écran sont lues par le téléphone lui-même (Vision sur iPhone, ML Kit sur Android). Aucun coût.
+
+## Où l'IA servirait
+
+`secondOpinion()` dans `src/analyzer.js` prépare déjà l'envoi : 40 phrases au plus, seulement les douteuses et les plus dures avec leur contexte, sans prénom, numéro ni lien. C'est environ dix fois moins que 500 messages, donc environ dix fois moins cher.
+Pour limiter la facture : verdict local toujours gratuit, second avis sur demande, une fois par jour et par appareil, plus un plafond mensuel coupé côté serveur.
 
 ## Modèle économique possible
 

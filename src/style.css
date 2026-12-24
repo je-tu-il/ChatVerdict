@@ -33,12 +33,26 @@ textarea { flex: 1; min-height: 220px; border: 2px solid var(--ink); border-radi
 
 #verdict { padding-top: 0; gap: 18px; }
 .duel { margin: 0 -20px; height: 46dvh; min-height: 300px; display: flex; color: #fff; }
-.duel div { flex: 1 1 0; min-width: 104px; padding: calc(env(safe-area-inset-top) + 18px) 14px 16px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+.duel div { flex: 1 1 0; min-width: 128px; padding: calc(env(safe-area-inset-top) + 18px) 14px 16px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
 .duel div:first-child { background: var(--a); } .duel div:last-child { background: var(--b); text-align: right; }
 .duel span { font-weight: 700; overflow: hidden; text-overflow: ellipsis; } .duel b { font-size: clamp(38px, 13vw, 62px); letter-spacing: -.06em; line-height: 1; font-variant-numeric: tabular-nums; }
-.range { display: flex; gap: 18px; } .range button { min-height: 44px; color: var(--soft); font-weight: 600; } .range [aria-pressed=true] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+.range { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; } .range button { min-height: 44px; color: var(--soft); font-weight: 600; } .range [aria-pressed=true] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
 h3 { font-size: 18px; margin-bottom: 8px; }
 .said { max-width: 86%; padding: 10px 14px; border-radius: 18px; color: #fff; width: fit-content; overflow-wrap: anywhere; } .said.a { background: var(--a); color: var(--ink); border-bottom-left-radius: 4px; } .said.b { background: var(--b); margin-left: auto; border-bottom-right-radius: 4px; }
 .why { font-size: 14px; color: var(--soft); margin: 3px 4px 12px; } .why.b { text-align: right; }
 table { width: 100%; border-collapse: collapse; } td, th { padding: 11px 0; border-bottom: 1px solid var(--line); font-weight: 400; text-align: left; } td { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; } thead th { font-weight: 700; } thead th + th { text-align: right; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note { color: var(--soft); font-size: 15px; }
+
+nav .wide { grid-column: 1 / -1; }
+progress { width: 100%; accent-color: var(--a); height: 12px; }
+.who { display: flex; gap: 10px; align-items: center; font-weight: 600; } .who input { flex: 1; min-width: 0; font: inherit; min-height: 44px; border: 0; border-bottom: 2px solid var(--ink); }
+.bubbles { display: flex; flex-direction: column; gap: 8px; flex: 1; } .bubbles .said { text-align: left; min-height: 44px; } .bubbles .a { margin-left: 0; margin-right: auto; }
+#verdict section, #verdict details { border-top: 1px solid var(--line); padding-top: 18px; }
+.meter { height: 16px; border-radius: 8px; background: linear-gradient(90deg, #c9291c, #ff9d42 40%, #ffd95e 60%, #2f9e6b); position: relative; } .meter i { position: absolute; top: -5px; width: 8px; height: 26px; margin-left: -4px; background: var(--ink); border: 2px solid #fff; border-radius: 4px; }
+.vs { margin-bottom: 16px; } .vs > div:first-child { display: flex; justify-content: space-between; } .vs b { font-size: 20px; min-width: 48px; font-variant-numeric: tabular-nums; } .vs b:last-child { text-align: right; } .vs small { display: block; margin-top: 4px; }
+.bars { display: flex; justify-content: center; gap: 3px; background: #f6f1ed; border-radius: 6px; height: 12px; position: relative; } .bars i { height: 12px; position: absolute; } .bars i:first-child { right: calc(50% + 1px); background: var(--a); border-radius: 6px 0 0 6px; } .bars i:last-child { left: calc(50% + 1px); background: var(--b); border-radius: 0 6px 6px 0; }
+.kinds div { display: grid; grid-template-columns: 1fr 150px 1fr; align-items: center; min-height: 34px; text-align: center; font-size: 15px; } .kinds i { height: 16px; } .kinds .a { background: var(--a); justify-self: end; border-radius: 4px 0 0 4px; } .kinds .b { background: var(--b); border-radius: 0 4px 4px 0; }
+.time { display: flex; align-items: flex-end; gap: 6px; height: 120px; border-bottom: 2px solid var(--ink); } .time div { flex: 1; display: flex; align-items: flex-end; gap: 2px; height: 100%; } .time i { flex: 1; border-radius: 3px 3px 0 0; } .time .a { background: var(--a); } .time .b { background: var(--b); } .ends { display: flex; justify-content: space-between; color: var(--soft); font-size: 14px; margin-top: 4px; }
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .roles div { padding: 14px; border-radius: 18px; } .roles .a { background: var(--a); } .roles .b { background: var(--b); color: #fff; } .roles small { color: inherit; } .roles b { display: block; font-size: 20px; line-height: 1.1; margin: 2px 0 6px; letter-spacing: -.02em; } .roles p { font-size: 15px; line-height: 1.3; }
+.fight + .fight { margin-top: 12px; } summary { font-weight: 700; font-size: 18px; min-height: 44px; cursor: pointer; }
+.tip { padding: 4px 0 4px 14px; border-left: 5px solid; margin-bottom: 12px; } .tip.a { border-color: var(--a); } .tip.b { border-color: var(--b); }

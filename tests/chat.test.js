@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert'; import zlib from 'node:zlib';
-import { parseText, parseFile } from '../src/parser.js'; import { analyze, since } from '../src/analyzer.js';
+import { parseText, parseFile } from '../src/parser.js'; import { analyze, since } from '../src/analyzer.js'; import { secondOpinion } from '../src/analyzer.js'; import { readCapture, joinCaptures } from '../src/captures.js';
 const IOS = '[21/11/2026, 14:30:15] Léa: \u200eLes messages sont chiffrés de bout en bout.\n[21/11/2026 14:31:00] Léa: Tu réponds jamais\nvraiment\n\u200e[21/11/2026 14:32:00] Karim B.: \u200eimage absente\n[21/11/2026, 14:35:00] Karim B.: Tu te fais des films : encore';
 const AND = '21/11/2026 à 14:30 - Les messages sont chiffrés\n21/11/2026 à 14:31 - Léa: Coucou\n21/11/2026 à 14:32 - Léa a changé de numéro\n21/11/2026 à 14:33 - Karim: <Médias omis>\n22/11/2026 à 09:00 - Karim: Salut';
 test('WhatsApp iPhone et Android', () => {
@@ -41,4 +41,29 @@ test('verdict', () => {
   assert.equal(analyze([m('A', 'Je suis contente', 1), m('B', 'Le concert est super', 2)]).verdict, 'calm');
   assert.equal(analyze([m('A', 'seul', 1)]), null);
   assert.equal(since([m('A', 'x', 0 + 1), m('B', 'y', 9e9)], 7).length, 1);
+});
+
+const say = t => parseText(t)[0].messages;
+test('le contexte change le poids', () => {
+  const joke = analyze(say("Léa : t'es nul\nTom : mdr toi même\nLéa : on mange quoi ce soir")); assert.equal(joke.doubts.length, 1); assert.ok(joke.sides.every(s => s.toxicity < 20));
+  const quoted = analyze(say("Léa : hier tu m'as traitée de connasse\nTom : ta gueule")); assert.equal(quoted.worst.name, 'Tom'); assert.ok(quoted.worst.fault > 80);
+  const fake = analyze(say("Léa : je suis triste\nTom : désolé mais tu exagères\nLéa : ok")); assert.equal(fake.worst.name, 'Tom'); assert.equal(fake.worst.sorry, 0); assert.equal(fake.worst.fakeSorry, 1);
+  assert.equal(analyze(say("Léa : tu écoutes jamais\nTom : t'écoutes jamais non plus")).proofs.length, 2);
+});
+test('les verdicts sont variés', () => {
+  const talks = ["A : t'es con\nB : arrête s'il te plaît", "A : t'es con\nB : tg", "A : laisse tomber\nB : tu te fais des films", "A : tu réponds jamais\nB : pardon, je comprends", "A : tu vas le regretter\nB : comme tu veux", "A : comme d'hab\nB : dégage\nB : tu fais pitié"];
+  const shares = talks.map(t => analyze(say(t)).sides.find(s => s.name === 'A').fault);
+  assert.ok(new Set(shares).size >= 5, shares.join()); assert.ok(shares.filter(s => Math.abs(s - 50) < 4).length <= 1, shares.join());
+  assert.ok(Math.max(...shares) > 85 && Math.min(...shares) < 35, shares.join());
+});
+test('second avis : court et sans identité', () => {
+  const m = say("Léa : Tom t'es nul\nTom : mdr\nLéa : appelle le 06 12 34 56 78 https://x.fr"), o = secondOpinion(m, analyze(m));
+  assert.ok(!/Tom|Léa|06 12|https/.test(JSON.stringify(o))); assert.ok(o.messages.length <= 40);
+});
+test('captures : côtés, bulles, prénom, répétitions', () => {
+  const l = (text, x, y, w = .4, h = .02) => ({ text, x, y, w, h });
+  const one = readCapture([l('9:41', .06, .02), l('Léa', .2, .07), l("Aujourd'hui", .42, .14, .16), l('Tu rentres', .06, .2), l('quand ? 14:32', .06, .222), l('Laisse tomber 14:33 ✓✓', .5, .3, .45), l('Message', .15, .95)]);
+  assert.equal(one.name, 'Léa'); assert.deepEqual(one.messages, [{ me: false, text: 'Tu rentres quand ?' }, { me: true, text: 'Laisse tomber' }]);
+  const two = readCapture([l('Laisse tomber', .5, .15), l('Sympa', .06, .25)]);
+  assert.deepEqual(joinCaptures([one, two]).messages.map(m => [m.sender, m.text]), [['Léa', 'Tu rentres quand ?'], ['Moi', 'Laisse tomber'], ['Léa', 'Sympa']]);
 });

@@ -39,6 +39,7 @@ jobs:
         run: |
           mkdir -p /tmp/cap && cd /tmp/cap && npm init -y >/dev/null
           npm i @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7 @capacitor/app@7 @capacitor/filesystem@7 @capacitor/share@7
+          npm i "$(npm pack $GITHUB_WORKSPACE/mobile/ocr --silent)"
           cp -r $GITHUB_WORKSPACE/www $GITHUB_WORKSPACE/capacitor.config.json .
           npx cap add android
           cp $GITHUB_WORKSPACE/mobile/MainActivity.java android/app/src/main/java/com/jetuil/chatverdict/MainActivity.java
@@ -62,8 +63,10 @@ jobs:
         run: |
           mkdir -p /tmp/cap && cd /tmp/cap && npm init -y >/dev/null
           npm i @capacitor/cli@7 @capacitor/core@7 @capacitor/ios@7 @capacitor/app@7 @capacitor/filesystem@7 @capacitor/share@7
+          npm i "$(npm pack $GITHUB_WORKSPACE/mobile/ocr --silent)"
           cp -r $GITHUB_WORKSPACE/www $GITHUB_WORKSPACE/capacitor.config.json .
           npx cap add ios
+          test "$(grep -c ChatverdictOcr ios/App/Podfile)" -gt 0
           bash $GITHUB_WORKSPACE/mobile/ios-plist.sh ios/App/App/Info.plist
           npx cap sync ios
           cd ios/App
