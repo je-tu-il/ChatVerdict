@@ -4,3 +4,6 @@
 
 
 [FAIT 2026-12-23] Interface refaite, tutoriels iPhone/Android, WhatsApp envoie la discussion directement à l'application, lecture des ZIP, verdict basé sur les vrais messages. Réflexion IA dans docs/IA.md.
+
+
+[FAIT 2026-12-24] Algorithme réécrit (verdicts plus tranchés et détaillés), import de captures d'écran lues sur le téléphone, second avis IA préparé mais pas branché (docs/IA.md).
