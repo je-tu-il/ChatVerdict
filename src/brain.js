@@ -15,7 +15,7 @@ export function createBrain(buffer, vocabText) {
     const f = T[name] = new Float32Array(rows * cols);
     for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) f[i * cols + j] = raw[i * cols + j] * scale[i];
   }
-  const vocab = new Map(vocabText.trimEnd().split('\n').map((w, i) => [w, i]));
+  const vocab = new Map(vocabText.trimEnd().split(/\r?\n/).map((w, i) => [w, i]));
 
   // Même découpage que BERT : minuscules, sans accents, ponctuation à part, puis morceaux de mots
   const tokens = text => {
