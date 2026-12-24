@@ -7,3 +7,4 @@ $B -c "Add :CFBundleDocumentTypes array" -c "Add :CFBundleDocumentTypes:0 dict" 
    -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes array" "$P"
 i=0; for t in public.zip-archive com.pkware.zip-archive public.plain-text public.json public.xml; do $B -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes:$i string $t" "$P"; i=$((i+1)); done
 $B -c "Add :LSSupportsOpeningDocumentsInPlace bool false" "$P"
+$B -c "Add :NSCameraUsageDescription string Pour photographier une conversation." "$P"
