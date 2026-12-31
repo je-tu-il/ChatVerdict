@@ -1,0 +1,407 @@
+/* Bilingual FR / EN dictionary & localization helpers for ChatVerdict */
+
+const LANG_KEY = 'cv_lang';
+
+export function detectLang(storage = globalThis.localStorage, nav = globalThis.navigator) {
+  try {
+    const saved = storage?.getItem?.(LANG_KEY);
+    if (saved === 'fr' || saved === 'en') return saved;
+  } catch { /* ignore */ }
+  const raw = String(nav?.language || nav?.languages?.[0] || 'fr').toLowerCase();
+  return raw.startsWith('en') ? 'en' : 'fr';
+}
+
+export function saveLang(lang, storage = globalThis.localStorage) {
+  const safe = lang === 'en' ? 'en' : 'fr';
+  try { storage?.setItem?.(LANG_KEY, safe); } catch { /* ignore */ }
+  return safe;
+}
+
+export const STRINGS = {
+  fr: {
+    langName: 'FR',
+    switchFlag: '🇬🇧 EN',
+    switchAria: 'Switch to English',
+    splitA: 'Toi',
+    splitB: 'Moi',
+    heroTitle: 'Alors,<br>qui a tort&nbsp;?',
+    btnWhatsapp: 'WhatsApp',
+    btnInstagram: 'Instagram',
+    btnSms: 'SMS',
+    btnShots: "Captures d'écran",
+    btnDemo: '⚡ Essayer une démo (1 clic)',
+    demoBadge: 'Démo instantanée · Aucun export requis',
+    btnHistory: 'Historique',
+    btnPro: 'Pro',
+    btnProActive: 'PRO ✓',
+    privacySmall: '100 % sur ton téléphone · Divertissement uniquement',
+    legalLink: 'Confidentialité, Conditions & Licence IA',
+    back: '← Retour',
+    guideWhatsappTitle: 'Envoie-nous la discussion',
+    guideInstagramTitle: 'Récupère tes messages',
+    guideInstagramNote: 'Instagram prépare le fichier, cela peut prendre quelques heures.',
+    guideSmsTitle: 'Importe tes SMS',
+    guideShotsTitle: 'Choisis tes captures',
+    guidePasteTitle: 'Colle la conversation',
+    pasteHint: 'Un message par ligne, avec le prénom devant.',
+    pastePlaceholder: 'Moi : tu rentres quand ?\nLéa : laisse tomber',
+    pasteErr: 'Il faut deux prénoms différents, un message par ligne.',
+    seeVerdict: 'Voir le verdict',
+    shotsNote: "Tout est lu sur ton téléphone. Tes bulles sont à droite, celles de l'autre à gauche.",
+    chooseShots: 'Choisir les captures',
+    pasteInstead: 'Coller du texte à la place',
+    openWhatsapp: 'Ouvrir WhatsApp',
+    alreadyFile: "J'ai déjà le fichier",
+    haveFile: "J'ai le fichier",
+    useShots: "Utiliser des captures d'écran",
+    phoneAria: 'Ton téléphone',
+    readingShots: (i, n) => `Lecture ${i} sur ${n}`,
+    shotsNativeOnly: "La lecture des captures marche dans l'application iPhone ou Android.",
+    shotsUnreadable: 'Une des captures est illisible.',
+    shotsTooFew: 'Pas assez de messages lisibles sur ces captures.',
+    checkTitle: "C'est bien ça ?",
+    checkSub: 'Touche une bulle si elle est du mauvais côté.',
+    otherName: "L'autre s'appelle",
+    needTwo: 'Il faut des messages des deux personnes.',
+    noTalks: 'Aucune conversation lisible dans ce fichier. Il faut des messages de deux personnes.',
+    whichTalk: 'Quelle conversation ?',
+    badFile: "Ce fichier est illisible. Réessaie l'export.",
+    badShared: "Fichier reçu illisible. Réessaie l'export.",
+    readingTone: 'Lecture du ton',
+    readingToneNote: "Un petit modèle IA lit les messages sur ton téléphone. Rien n'est envoyé.",
+    sharePartCalm: 'Part de chacun dans la conversation',
+    sharePartFault: (conf, n) => `Part de tort de chacun. Fiabilité ${conf}, sur ${n} messages.`,
+    confidence: { solide: 'solide', moyenne: 'moyenne', faible: 'faible' },
+    rangeAria: 'Période',
+    ranges: [[1, 'Dernier jour'], [7, '7 jours'], [30, '30 jours'], [0, 'Tout']],
+    sparkTitle: 'Ce qui a mis le feu',
+    healthTitle: label => `État de la relation : ${label}`,
+    healthLabels: [[25, 'Explosif'], [45, 'Tendu'], [65, 'Fragile'], [82, 'Plutôt sain'], [101, 'Très sain']],
+    faceToFace: 'Face à face',
+    toxicity: ['Toxicité', 'Mots durs, rapportés au nombre de messages'],
+    listening: ['Écoute', 'Répond aux questions et aux longs messages'],
+    warmth: ['Tendresse', "Mots doux, excuses et gestes d'apaisement"],
+    effort: ['Effort', 'Qui écrit et relance le plus'],
+    whoDoesWhat: 'Qui fait quoi',
+    whenHeats: 'Quand ça chauffe',
+    startLabel: 'Début',
+    endLabel: 'Fin',
+    rolesTitle: 'Vos rôles',
+    fightsOne: 'La dispute',
+    fightsMany: n => `${n} disputes`,
+    fightLine: (startWho, sameHarder, harder, calmedBy) =>
+      `${startWho} commence, ${sameHarder ? 'et va le plus loin' : `${harder} va plus loin`}. ${calmedBy ? `${calmedBy} calme le jeu.` : 'Personne ne calme le jeu.'}`,
+    allProofs: n => `Toutes les preuves (${n})`,
+    andNow: 'Et maintenant',
+    inNumbers: 'En chiffres',
+    rowMessages: 'Messages',
+    rowWordsPerMsg: 'Mots par message',
+    rowReplyTime: 'Répond en',
+    rowStarts: 'Relance la discussion',
+    rowFirstBlood: 'Premiers coups',
+    rowSorry: 'Excuses sincères',
+    rowFakeSorry: '« Désolé, mais »',
+    rowIgnored: 'Questions ignorées',
+    groupNote: 'Groupe : seules les deux personnes les plus actives sont comparées.',
+    doubtsNote: n => `${n} phrase${n > 1 ? 's' : ''} dure${n > 1 ? 's' : ''} prise${n > 1 ? 's' : ''} pour une blague ou une citation, donc peu comptée${n > 1 ? 's' : ''}.`,
+    disclaimerNote: "Calculé 100 % sur ton téléphone à des fins de divertissement et de réflexion uniquement — pas un avis psychologique ou juridique. L'ironie et le contexte hors-ligne lui échappent.",
+    firstHitTag: ', premier coup',
+    btnStoryCard: '📸 Exporter la carte Story (PNG)',
+    btnStoryCardLocked: credits => credits > 0
+      ? `📸 Carte Story PNG (1 crédit · ${credits} restant${credits > 1 ? 's' : ''})`
+      : '📸 Carte Story PNG (Pro ou 1 crédit)',
+    btnSaveHistory: '💾 Sauvegarder dans l\'historique',
+    savedHistoryDone: '✓ Sauvegardé dans l\'historique local',
+    btnShare: 'Partager le verdict',
+    btnAnother: 'Autre conversation',
+    copiedVerdict: 'Verdict copié.',
+    storyExported: 'Carte Story PNG prête !',
+    demoBanner: '⚡ Mode démo — Conversation fictive d\'exemple',
+    kinds: {
+      threat: 'Menace', insult: 'Insulte', contempt: 'Méprise', doubt: "Fait douter l'autre",
+      guilt: 'Culpabilise', control: 'Contrôle', blame: 'Accuse en bloc', wall: 'Ferme la discussion', tone: 'Ton agressif'
+    },
+    howVerb: {
+      threat: 'menace', insult: 'insulte', contempt: 'rabaisse', doubt: "fait douter l'autre",
+      guilt: 'culpabilise', control: 'cherche à contrôler', blame: 'accuse en bloc', wall: 'ferme la discussion', tone: "parle mal à l'autre", fallback: "laisse l'autre sans réponse"
+    },
+    headlines: {
+      calm: () => ["Personne n'a tort", 'Aucun mot blessant sur cette période. Voici quand même qui porte la conversation.'],
+      even: (w, x, how) => ['Match nul', `Vous vous êtes rendu coup pour coup. ${w} ${how}, ${x} ne laisse rien passer.`],
+      lean: (w, x, how) => [`Léger avantage à ${x}`, `Vous avez tous les deux dérapé, mais ${w} un peu plus : ${w} ${how}.`],
+      one: (w, _x, how, fb) => [`C'est plutôt ${w}`, `${w} ${how}${fb ? ' et porte le plus souvent le premier coup' : ''}.`],
+      clear: (w, x, how, bestHarsh) => [`${w}, sans hésiter`, `${w} ${how}. ${bestHarsh ? `${x} a surtout répondu.` : `${x} n'a eu aucun mot blessant.`}`]
+    },
+    steps: {
+      whatsapp: {
+        iphone: [['chat', 'Ouvre la discussion', 'Dans WhatsApp, touche le nom en haut'], ['export', 'Exporter la discussion', 'Tout en bas de la page'], ['nomedia', 'Sans les médias', ''], ['app', 'Choisis ChatVerdict', 'Dans la liste des applications']],
+        android: [['dots', 'Ouvre la discussion', 'Touche les trois points, puis Plus'], ['export', 'Exporter la discussion', ''], ['nomedia', 'Sans les médias', ''], ['app', 'Choisis ChatVerdict', 'Dans la liste des applications']]
+      },
+      instagram: [['user', 'Espace Comptes', 'Instagram, Paramètres, tout en haut'], ['export', 'Exporter vos informations', 'Dans Vos informations et autorisations'], ['json', 'Messages, format JSON', 'Coche seulement Messages'], ['mail', 'Ouvre le fichier reçu', 'Partage-le vers ChatVerdict']],
+      smsAndroid: [['app', 'SMS Backup & Restore', 'Application gratuite du Play Store'], ['chat', 'Sauvegarde une discussion', 'Messages seulement'], ['export', 'Partage le fichier XML', 'Vers ChatVerdict']],
+      shots: [['chat', 'Ouvre la discussion', 'Remonte au début de la dispute'], ['shot', 'Fais des captures en descendant', 'Garde les bulles entières, avec le prénom en haut'], ['app', 'Sélectionne-les toutes ici', "Dans l'ordre, vingt au maximum"]]
+    },
+    rolesMap: {
+      "L'allumette": ["L'allumette", (n, t) => `Porte le premier coup ${n} fois sur ${t}.`],
+      'Le pompier': ['Le pompier', n => `${n} excuses ou gestes d'apaisement.`],
+      'Le mur': ['Le mur', n => `${n} questions ou longs messages restés sans vraie réponse.`],
+      'Le romancier': ['Le romancier', n => `${n} mots par message en moyenne.`],
+      'Le fantôme': ['Le fantôme', () => 'Met nettement plus de temps à répondre.'],
+      'Le moteur': ['Le moteur', n => `Relance la discussion ${n} fois.`],
+      'Le cœur tendre': ['Le cœur tendre', n => `${n} mots doux ou mercis.`],
+      'La mitraillette': ['La mitraillette', () => "Envoie souvent plusieurs messages d'affilée."]
+    },
+    adviceMap: {
+      threat: "Retire la menace. Aucune discussion ne tient tant qu'elle est là.",
+      insult: 'Excuse-toi pour le mot, sans ajouter « mais ».',
+      contempt: "Parle de ce qui s'est passé, pas de la valeur de l'autre.",
+      doubt: 'Remplace « tu te fais des films » par « raconte-moi comment tu l\'as vécu ».',
+      guilt: 'Demande clairement ce dont tu as besoin.',
+      control: "Dis ce qui t'inquiète au lieu de demander des comptes.",
+      blame: 'Oublie « toujours » et « jamais » : cite un seul fait, daté.',
+      wall: "Si tu as besoin d'une pause, donne l'heure à laquelle tu reviens en parler.",
+      tone: 'Relis tes messages à voix haute : dirais-tu ça en face ?',
+      fakeSorry: "Une excuse suivie de « mais » n'en est pas une.",
+      ignored: 'Réponds aux questions posées, même par une phrase.',
+      cold: 'Rien à te reprocher, mais un mot gentil ne ferait pas de mal.',
+      ok: 'Continue comme ça.'
+    },
+    legal: {
+      title: 'Confidentialité, Conditions & Licence IA',
+      close: 'Fermer',
+      entertainmentTitle: 'Divertissement uniquement (Avertissement)',
+      entertainmentBody: "ChatVerdict fournit une analyse algorithmique indicative à des fins de divertissement et de réflexion personnelle uniquement. Ce verdict ne constitue en aucun cas un avis psychologique, médical, conjugal ou juridique. Le sarcasme, l'humour privé et le contexte hors-ligne échappent à tout algorithme.",
+      privacyTitle: 'Confidentialité — 100 % sur votre appareil',
+      privacyBody: "Vos conversations, fichiers exportés (WhatsApp, Instagram, SMS), captures d'écran et résultats ne quittent jamais votre téléphone. L'OCR et le modèle IA local s'exécutent intégralement hors-ligne sur votre appareil. Aucune donnée personnelle de conversation n'est collectée, vendue ou transmise à un serveur.",
+      licenseTitle: 'Licence du modèle IA (Open RAIL++-M)',
+      licenseBody: "Le modèle embarqué (tone.bin, vocab.txt) est dérivé de gravitee-io/bert-tiny-toxicity (licence CreativeML Open RAIL++-M), issu de BERT-tiny (prajjwal1/bert-tiny, MIT) et réentraîné sur scripts/phrases.py ainsi que textdetox/multilingual_toxicity_dataset (OpenRAIL++). Conformément à l'Annexe A (Open RAIL++-M), il est interdit d'utiliser ce modèle pour harceler, nuire, discriminer ou prendre seul une décision affectant les droits d'une personne.",
+      termsTitle: "Conditions d'utilisation & Abonnements",
+      termsBody: "Les abonnements ChatVerdict Pro sont facturés via votre compte Apple ID ou Google Play après l'essai gratuit de 3 jours, avec renouvellement automatique sauf résiliation au moins 24 h avant la fin de la période en cours. Gérez ou annulez à tout moment dans les réglages de votre compte App Store / Google Play."
+    },
+    paywall: {
+      title: 'ChatVerdict Pro',
+      subtitle: 'Débloque les cartes Story PNG, l\'historique illimité et une expérience 100 % sans pub.',
+      perks: [
+        '📸 Export de cartes Verdict prêtes pour Instagram / TikTok Stories (PNG HD)',
+        '🗂️ Historique local illimité de tes verdicts (stocké uniquement sur ton téléphone)',
+        '🚫 Zéro publicité (bannières supprimées)',
+        '⚡ Analyses hors-ligne illimitées toujours incluses'
+      ],
+      annualLabel: 'Annuel · Meilleure offre (-48 %)',
+      annualPrice: '24,99 € / an · Essai gratuit 3 jours',
+      monthlyLabel: 'Mensuel',
+      monthlyPrice: '3,99 € / mois · Essai gratuit 3 jours',
+      packTitle: 'Ou achète un pack de crédits (sans abonnement)',
+      packBtn: 'Pack 5 cartes Story · 2,99 €',
+      rewardBtn: '🎬 Regarder une pub (+1 crédit Story gratuit)',
+      restoreBtn: 'Restaurer mes achats',
+      activeStatus: 'Abonnement ChatVerdict Pro actif ✓',
+      creditsLabel: n => `Crédits Story disponibles : ${n}`,
+      disclosure: "Essai gratuit de 3 jours, puis 3,99 €/mois ou 24,99 €/an selon la formule choisie. Le paiement est débité sur votre compte Apple ID / Google Play à la confirmation (ou à la fin de l'essai). L'abonnement est renouvelé automatiquement sauf annulation au moins 24 heures avant la fin de la période en cours. Vous pouvez gérer ou annuler votre abonnement dans les réglages de votre compte. Toute portion inutilisée d'un essai gratuit est perdue lors de l'achat.",
+      adNotice: 'Publicité : la version gratuite affiche une bannière discrète. Sur iOS, le suivi publicitaire reste désactivé sauf autorisation explicite (ATT) et consentement UMP (UE).',
+      close: 'Plus tard'
+    },
+    history: {
+      title: 'Historique local',
+      empty: 'Aucun verdict sauvegardé pour le moment.',
+      clear: 'Tout effacer',
+      close: 'Fermer',
+      proLimit: 'Passe à Pro pour sauvegarder un historique illimité.'
+    }
+  },
+  en: {
+    langName: 'EN',
+    switchFlag: '🇫🇷 FR',
+    switchAria: 'Passer en français',
+    splitA: 'You',
+    splitB: 'Me',
+    heroTitle: 'So,<br>who’s wrong?',
+    btnWhatsapp: 'WhatsApp',
+    btnInstagram: 'Instagram',
+    btnSms: 'SMS',
+    btnShots: 'Screenshots',
+    btnDemo: '⚡ Try 1-Click Demo',
+    demoBadge: 'Instant reviewer demo · No export needed',
+    btnHistory: 'History',
+    btnPro: 'Pro',
+    btnProActive: 'PRO ✓',
+    privacySmall: '100% on your device · Entertainment only',
+    legalLink: 'Privacy, Terms & AI License',
+    back: '← Back',
+    guideWhatsappTitle: 'Send us the chat',
+    guideInstagramTitle: 'Get your messages',
+    guideInstagramNote: 'Instagram prepares the archive; it may take a few hours.',
+    guideSmsTitle: 'Import your SMS',
+    guideShotsTitle: 'Pick your screenshots',
+    guidePasteTitle: 'Paste the conversation',
+    pasteHint: 'One message per line, with the speaker name first.',
+    pastePlaceholder: 'Me: when are you coming home?\nAlex: forget it',
+    pasteErr: 'Two different speaker names are required, one message per line.',
+    seeVerdict: 'See the verdict',
+    shotsNote: 'Everything is read on your phone. Your bubbles are on the right, theirs on the left.',
+    chooseShots: 'Choose screenshots',
+    pasteInstead: 'Paste text instead',
+    openWhatsapp: 'Open WhatsApp',
+    alreadyFile: 'I already have the file',
+    haveFile: 'I have the file',
+    useShots: 'Use screenshots instead',
+    phoneAria: 'Your phone',
+    readingShots: (i, n) => `Reading ${i} of ${n}`,
+    shotsNativeOnly: 'Screenshot OCR works inside the iPhone or Android app.',
+    shotsUnreadable: 'One of the screenshots could not be read.',
+    shotsTooFew: 'Not enough readable messages in those screenshots.',
+    checkTitle: 'Does this look right?',
+    checkSub: 'Tap any bubble if it is on the wrong side.',
+    otherName: 'The other person is',
+    needTwo: 'Messages from both people are required.',
+    noTalks: 'No readable conversation found in this file. Messages from two people are required.',
+    whichTalk: 'Which conversation?',
+    badFile: 'This file could not be read. Please export again.',
+    badShared: 'Shared file could not be read. Please try exporting again.',
+    readingTone: 'Reading tone',
+    readingToneNote: 'A tiny on-device AI model reads the tone locally. Nothing is ever uploaded.',
+    sharePartCalm: "Each person's share of the conversation",
+    sharePartFault: (conf, n) => `Estimated share of blame. Confidence: ${conf}, across ${n} messages.`,
+    confidence: { solide: 'high', moyenne: 'medium', faible: 'low' },
+    rangeAria: 'Time range',
+    ranges: [[1, 'Last day'], [7, '7 days'], [30, '30 days'], [0, 'All']],
+    sparkTitle: 'What lit the fuse',
+    healthTitle: label => `Relationship health: ${label}`,
+    healthLabels: [[25, 'Explosive'], [45, 'Tense'], [65, 'Fragile'], [82, 'Mostly healthy'], [101, 'Very healthy']],
+    faceToFace: 'Head to head',
+    toxicity: ['Toxicity', 'Harsh messages relative to total messages'],
+    listening: ['Listening', 'Replies to questions and longer messages'],
+    warmth: ['Warmth', 'Kind words, apologies, and de-escalation'],
+    effort: ['Effort', 'Who writes and initiates more often'],
+    whoDoesWhat: 'Who does what',
+    whenHeats: 'When tensions spike',
+    startLabel: 'Start',
+    endLabel: 'End',
+    rolesTitle: 'Your roles',
+    fightsOne: 'The argument',
+    fightsMany: n => `${n} arguments`,
+    fightLine: (startWho, sameHarder, harder, calmedBy) =>
+      `${startWho} starts it, ${sameHarder ? 'and pushes it furthest' : `${harder} escalates harder`}. ${calmedBy ? `${calmedBy} cools things down.` : 'Nobody cools things down.'}`,
+    allProofs: n => `All highlights (${n})`,
+    andNow: 'What next',
+    inNumbers: 'By the numbers',
+    rowMessages: 'Messages',
+    rowWordsPerMsg: 'Words per message',
+    rowReplyTime: 'Median reply time',
+    rowStarts: 'Starts conversation',
+    rowFirstBlood: 'First blows',
+    rowSorry: 'Sincere apologies',
+    rowFakeSorry: '“Sorry, but”',
+    rowIgnored: 'Ignored questions',
+    groupNote: 'Group chat: only the two most active speakers are compared.',
+    doubtsNote: n => `${n} harsh line${n > 1 ? 's' : ''} looked like a joke or quote and ${n > 1 ? 'were' : 'was'} down-weighted.`,
+    disclaimerNote: 'Computed 100% on your phone for entertainment and self-reflection only — not professional psychological or legal advice. Sarcasm and offline context are outside algorithmic detection.',
+    firstHitTag: ', first blow',
+    btnStoryCard: '📸 Export Story Card (PNG)',
+    btnStoryCardLocked: credits => credits > 0
+      ? `📸 Story Card PNG (1 credit · ${credits} left)`
+      : '📸 Story Card PNG (Pro or 1 credit)',
+    btnSaveHistory: '💾 Save to local history',
+    savedHistoryDone: '✓ Saved to local history',
+    btnShare: 'Share verdict',
+    btnAnother: 'Another chat',
+    copiedVerdict: 'Verdict copied.',
+    storyExported: 'Story Card PNG ready!',
+    demoBanner: '⚡ Demo Mode — Sample humorous debate',
+    kinds: {
+      threat: 'Threat', insult: 'Insult', contempt: 'Contempt', doubt: 'Gaslighting / Doubt',
+      guilt: 'Guilt-tripping', control: 'Control', blame: 'Blanket blame', wall: 'Stonewalling', tone: 'Harsh tone'
+    },
+    howVerb: {
+      threat: 'makes threats', insult: 'uses insults', contempt: 'puts the other down', doubt: 'makes the other doubt themselves',
+      guilt: 'guilt-trips', control: 'tries to control', blame: 'throws blanket blame', wall: 'shuts down the chat', tone: 'uses a harsh tone', fallback: 'leaves the other hanging'
+    },
+    headlines: {
+      calm: () => ["Nobody's at fault", 'No hurtful lines found in this period. Here is who carries the conversation.'],
+      even: (w, x, how) => ["It's a tie", `You traded blow for blow. ${w} ${how}, and ${x} fires right back.`],
+      lean: (w, x, how) => [`Slight edge to ${x}`, `Both slipped up, but ${w} a bit more: ${w} ${how}.`],
+      one: (w, _x, how, fb) => [`Mostly ${w}`, `${w} ${how}${fb ? ' and throws the first blow most often' : ''}.`],
+      clear: (w, x, how, bestHarsh) => [`Clearly ${w}`, `${w} ${how}. ${bestHarsh ? `${x} mostly reacted.` : `${x} had zero hurtful messages.`}`]
+    },
+    steps: {
+      whatsapp: {
+        iphone: [['chat', 'Open the chat', 'In WhatsApp, tap the name at the top'], ['export', 'Export Chat', 'Scroll to the bottom of the screen'], ['nomedia', 'Without Media', ''], ['app', 'Choose ChatVerdict', 'From the iOS share sheet']],
+        android: [['dots', 'Open the chat', 'Tap the three dots, then More'], ['export', 'Export chat', ''], ['nomedia', 'Without media', ''], ['app', 'Choose ChatVerdict', 'From the Android share sheet']]
+      },
+      instagram: [['user', 'Accounts Center', 'Instagram Settings, at the very top'], ['export', 'Export your information', 'Under Your information and permissions'], ['json', 'Messages, JSON format', 'Select Messages only'], ['mail', 'Open the received file', 'Share it to ChatVerdict']],
+      smsAndroid: [['app', 'SMS Backup & Restore', 'Free app on Google Play'], ['chat', 'Back up one thread', 'Messages only'], ['export', 'Share the XML file', 'Send it to ChatVerdict']],
+      shots: [['chat', 'Open the chat', 'Scroll to the start of the debate'], ['shot', 'Take screenshots downward', 'Keep full bubbles with the name on top'], ['app', 'Select them all here', 'In order, up to twenty images']]
+    },
+    rolesMap: {
+      "L'allumette": ['The Matchstick', (n, t) => `Throws the first blow ${n} out of ${t} times.`],
+      'Le pompier': ['The Firefighter', n => `${n} apologies or de-escalation moves.`],
+      'Le mur': ['The Brick Wall', n => `${n} questions or long messages left with dry replies.`],
+      'Le romancier': ['The Novelist', n => `${n} words per message on average.`],
+      'Le fantôme': ['The Ghost', () => 'Takes noticeably longer to reply.'],
+      'Le moteur': ['The Engine', n => `Starts the conversation ${n} times.`],
+      'Le cœur tendre': ['The Soft Heart', n => `${n} warm words or thank-yous.`],
+      'La mitraillette': ['The Rapid-Firer', () => 'Often sends several messages in a row.']
+    },
+    adviceMap: {
+      threat: 'Take the threat off the table. No healthy talk survives threats.',
+      insult: 'Apologize for the harsh word without adding a “but”.',
+      contempt: "Talk about what happened, not the other person's worth.",
+      doubt: 'Replace “you are overreacting” with “tell me how that felt to you”.',
+      guilt: 'Ask directly for what you need instead of guilt-tripping.',
+      control: 'Share what worries you instead of demanding proof.',
+      blame: 'Drop “always” and “never” — bring up one specific moment.',
+      wall: 'If you need a break, say what time you will come back to talk.',
+      tone: 'Read your message out loud: would you say that face to face?',
+      fakeSorry: 'An apology followed by “but” is not an apology.',
+      ignored: 'Answer the questions asked, even in one short sentence.',
+      cold: 'Nothing wrong here, though a kind word never hurts.',
+      ok: 'Keep it up.'
+    },
+    legal: {
+      title: 'Privacy, Terms & AI License',
+      close: 'Close',
+      entertainmentTitle: 'Entertainment Only Disclaimer',
+      entertainmentBody: 'ChatVerdict generates algorithmic estimates strictly for entertainment and personal reflection. It is NOT professional psychological, medical, couples therapy, or legal advice. Sarcasm, inside jokes, and offline context cannot be reliably captured by any automated tool.',
+      privacyTitle: '100% On-Device Privacy',
+      privacyBody: 'Your conversations, exported files (WhatsApp, Instagram, SMS), screenshots, and verdicts never leave your phone. OCR and the local AI tone model run completely offline on your device. No message content is uploaded, logged, or shared with any server.',
+      licenseTitle: 'Open RAIL++-M AI Model License',
+      licenseBody: 'The bundled model (tone.bin, vocab.txt) is derived from gravitee-io/bert-tiny-toxicity (CreativeML Open RAIL++-M license), originally based on BERT-tiny (prajjwal1/bert-tiny, MIT), fine-tuned on scripts/phrases.py and textdetox/multilingual_toxicity_dataset (OpenRAIL++). Under Open RAIL++-M Attachment A use restrictions, you must not use this model to harass, harm, discriminate, or make sole automated decisions affecting individual rights.',
+      termsTitle: 'Terms of Use & Subscriptions',
+      termsBody: 'ChatVerdict Pro subscriptions are billed through your Apple ID or Google Play account after the 3-day free trial and auto-renew unless canceled at least 24 hours before the end of the current period. Manage or cancel anytime in your App Store or Google Play account settings.'
+    },
+    paywall: {
+      title: 'ChatVerdict Pro',
+      subtitle: 'Unlock HD Story Verdict Cards (PNG), unlimited local history, and an ad-free experience.',
+      perks: [
+        '📸 Export Story-ready visual verdict cards (9:16 PNG) for Instagram & TikTok',
+        '🗂️ Unlimited local verdict history (saved privately on your phone)',
+        '🚫 Ad-free experience (no banners)',
+        '⚡ Unlimited offline verdicts always included'
+      ],
+      annualLabel: 'Annual · Best Value (Save 48%)',
+      annualPrice: '€24.99 / year · 3-day free trial',
+      monthlyLabel: 'Monthly',
+      monthlyPrice: '€3.99 / month · 3-day free trial',
+      packTitle: 'Or grab a one-time credit pack (no subscription)',
+      packBtn: '5 Story Cards Pack · €2.99',
+      rewardBtn: '🎬 Watch a short ad (+1 free Story credit)',
+      restoreBtn: 'Restore Purchases',
+      activeStatus: 'ChatVerdict Pro Active ✓',
+      creditsLabel: n => `Available Story credits: ${n}`,
+      disclosure: '3-day free trial, then €3.99/month or €24.99/year depending on your selected plan. Payment is charged to your Apple ID / Google Play account at confirmation of purchase (or end of trial). Subscription automatically renews unless canceled at least 24 hours before the end of the current period. You can manage or cancel anytime in your account settings. Any unused portion of a free trial is forfeited upon purchasing a subscription.',
+      adNotice: 'Ads & Privacy: The free tier may show a non-intrusive banner ad. On iOS, tracking remains off unless explicitly allowed via App Tracking Transparency (ATT) and UMP consent (EU).',
+      close: 'Maybe later'
+    },
+    history: {
+      title: 'Local History',
+      empty: 'No saved verdicts yet.',
+      clear: 'Clear all',
+      close: 'Close',
+      proLimit: 'Upgrade to Pro for unlimited local verdict history.'
+    }
+  }
+};
+
+export function t(lang) {
+  return STRINGS[lang === 'en' ? 'en' : 'fr'];
+}

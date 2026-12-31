@@ -2,12 +2,64 @@ import { parseText, parseFile } from './parser.js';
 import { analyze, since, LABEL } from './analyzer.js';
 import { readTone } from './tone.js';
 import { readCapture, joinCaptures } from './captures.js';
+import { detectLang, saveLang, t } from './i18n.js';
+import { getDemoConversation } from './demo.js';
+import { createMonetization } from './monetization.js';
+import { renderStoryCardCanvas } from './story-card.js';
 
 const $ = id => document.getElementById(id);
 const native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const show = id => { for (const m of ['home', 'guide', 'verdict']) $(m).hidden = m !== id; scrollTo(0, 0); };
-let phone = /android/i.test(navigator.userAgent) ? 'android' : 'iphone', talk = null, days = 7;
+const monetization = createMonetization();
+
+let lang = detectLang();
+let currentView = 'home';
+let currentGuide = null;
+let phone = /android/i.test(navigator.userAgent) ? 'android' : 'iphone';
+let talk = null;
+let days = 7;
+let lastResult = null;
+
+function show(id) {
+  currentView = id;
+  for (const m of ['home', 'guide', 'verdict']) $(m).hidden = m !== id;
+  scrollTo(0, 0);
+}
+
+/* --- Internationalization & Header Sync --------------------------------------------------------- */
+function syncChrome() {
+  const L = t(lang);
+  document.documentElement.lang = lang;
+  $('btn-lang').textContent = L.switchFlag;
+  $('btn-lang').setAttribute('aria-label', L.switchAria);
+  $('btn-history').textContent = L.btnHistory;
+  const pro = monetization.isPro();
+  $('btn-pro').textContent = pro ? L.btnProActive : L.btnPro;
+  $('btn-pro').classList.toggle('active', pro);
+
+  $('split-a').textContent = L.splitA;
+  $('split-b').textContent = L.splitB;
+  $('hero-title').innerHTML = L.heroTitle;
+  $('demo-label').textContent = L.btnDemo;
+  $('demo-sub').textContent = L.demoBadge;
+  $('nav-wa').textContent = L.btnWhatsapp;
+  $('nav-ig').textContent = L.btnInstagram;
+  $('nav-sms').textContent = L.btnSms;
+  $('nav-shots').textContent = L.btnShots;
+  $('privacy-small').textContent = L.privacySmall;
+  $('btn-legal').textContent = L.legalLink;
+
+  // Ad banner visibility (ad-free for Pro)
+  const banner = $('ad-banner');
+  if (pro) {
+    banner.hidden = true;
+    monetization.hideBannerAd();
+  } else {
+    banner.hidden = false;
+    $('ad-banner-text').textContent = lang === 'en' ? 'Ad · Free tier (Non-personalized)' : 'Pub · Version gratuite (non personnalisée)';
+    $('ad-remove-btn').textContent = lang === 'en' ? 'Remove ads' : 'Sans pub';
+  }
+}
 
 /* --- Tutoriels : un dessin par étape, aucun texte à deviner ------------------------------------- */
 const S = 'fill="none" stroke="#14110f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"';
@@ -20,33 +72,35 @@ const PIC = {
   user: `<g ${S}><circle cx="36" cy="27" r="9"/><path d="M18 57c2-12 9-17 18-17s16 5 18 17"/></g>`,
   json: `<g ${S}><path d="M20 12h22l10 10v38H20z"/></g><text x="36" y="46" font-size="12" font-weight="800" text-anchor="middle" fill="#ff5a3c" font-family="Arial">JSON</text>`,
   mail: `<g ${S}><rect x="13" y="20" width="46" height="32" rx="4"/><path d="m14 23 22 17 22-17"/></g>`,
-  copy: `<g ${S}><rect x="16" y="14" width="28" height="34" rx="4"/></g><rect x="28" y="24" width="28" height="34" rx="4" fill="#fff" stroke="#ff5a3c" stroke-width="3"/>`
+  copy: `<g ${S}><rect x="16" y="14" width="28" height="34" rx="4"/></g><rect x="28" y="24" width="28" height="34" rx="4" fill="#fff" stroke="#ff5a3c" stroke-width="3"/>`,
+  shot: `<g ${S}><rect x="20" y="10" width="32" height="52" rx="6"/></g><path d="M26 24h13M33 33h13M26 42h10" stroke="#ff5a3c" stroke-width="4" stroke-linecap="round"/>`
 };
-const GUIDES = {
-  whatsapp: { title: 'Envoie-nous la discussion', file: true,
-    iphone: [['chat', 'Ouvre la discussion', 'Dans WhatsApp, touche le nom en haut'], ['export', 'Exporter la discussion', 'Tout en bas de la page'], ['nomedia', 'Sans les médias', ''], ['app', 'Choisis ChatVerdict', 'Dans la liste des applications']],
-    android: [['dots', 'Ouvre la discussion', 'Touche les trois points, puis Plus'], ['export', 'Exporter la discussion', ''], ['nomedia', 'Sans les médias', ''], ['app', 'Choisis ChatVerdict', 'Dans la liste des applications']] },
-  instagram: { title: 'Récupère tes messages', file: true, note: 'Instagram prépare le fichier, cela peut prendre quelques heures.',
-    iphone: [['user', 'Espace Comptes', 'Instagram, Paramètres, tout en haut'], ['export', 'Exporter vos informations', 'Dans Vos informations et autorisations'], ['json', 'Messages, format JSON', 'Coche seulement Messages'], ['mail', 'Ouvre le fichier reçu', 'Partage-le vers ChatVerdict']] },
-  sms: { title: 'Importe tes SMS', file: true,
-    iphone: { shots: true },
-    android: [['app', 'SMS Backup & Restore', 'Application gratuite du Play Store'], ['chat', 'Sauvegarde une discussion', 'Messages seulement'], ['export', 'Partage le fichier XML', 'Vers ChatVerdict']] },
-  shots: { title: 'Choisis tes captures', iphone: { shots: true }, android: { shots: true } },
-  paste: { title: 'Colle la conversation', iphone: { paste: 'Un message par ligne, avec le prénom devant.' }, android: { paste: 'Un message par ligne, avec le prénom devant.' } }
-};
-GUIDES.instagram.android = GUIDES.instagram.iphone;
 
-const SHOTS = [['chat', 'Ouvre la discussion', 'Remonte au début de la dispute'], ['nomedia', 'Fais des captures en descendant', 'Garde les bulles entières, avec le prénom en haut'], ['app', 'Sélectionne-les toutes ici', 'Dans l\'ordre, vingt au maximum']];
-SHOTS[1][0] = 'shot';
-PIC.shot = `<g ${S}><rect x="20" y="10" width="32" height="52" rx="6"/></g><path d="M26 24h13M33 33h13M26 42h10" stroke="#ff5a3c" stroke-width="4" stroke-linecap="round"/>`;
+function getGuideData(id) {
+  const L = t(lang);
+  return {
+    whatsapp: { title: L.guideWhatsappTitle, iphone: L.steps.whatsapp.iphone, android: L.steps.whatsapp.android },
+    instagram: { title: L.guideInstagramTitle, note: L.guideInstagramNote, iphone: L.steps.instagram, android: L.steps.instagram },
+    sms: { title: L.guideSmsTitle, iphone: { shots: true }, android: L.steps.smsAndroid },
+    shots: { title: L.guideShotsTitle, iphone: { shots: true }, android: { shots: true } },
+    paste: { title: L.guidePasteTitle, iphone: { paste: L.pasteHint }, android: { paste: L.pasteHint } }
+  }[id];
+}
+
 function guide(id) {
-  const g = GUIDES[id], steps = g[phone], list = steps.shots ? SHOTS : steps;
-  const end = steps.paste ? `<textarea id="text" aria-label="Conversation" placeholder="Moi : tu rentres quand ?\nLéa : laisse tomber"></textarea><p id="paste-error" role="alert" hidden></p><button class="main" data-paste>Voir le verdict</button>`
-    : steps.shots ? `<p class="note">Tout est lu sur ton téléphone. Tes bulles sont à droite, celles de l'autre à gauche.</p><button class="main" data-shots>Choisir les captures</button><button class="link" data-guide="paste">Coller du texte à la place</button>`
-    : id === 'whatsapp' ? `<button class="main" data-whatsapp>Ouvrir WhatsApp</button><button class="link" data-file>J'ai déjà le fichier</button>` : `<button class="main" data-file>J'ai le fichier</button><button class="link" data-guide="shots">Utiliser des captures d'écran</button>`;
-  $('guide').innerHTML = `<button class="back" data-home>← Retour</button><h2>${g.title}</h2>
-    ${id === 'shots' || id === 'paste' ? '' : `<div class="phones" role="group" aria-label="Ton téléphone">${[['iphone', 'iPhone'], ['android', 'Android']].map(([k, l]) => `<button data-phone="${k}" data-id="${id}" aria-pressed="${phone === k}">${l}</button>`).join('')}</div>`}
-    ${steps.paste ? `<p>${steps.paste}</p>` : `<ol>${list.map(([p, t, d]) => `<li><svg viewBox="0 0 72 72" aria-hidden="true">${PIC[p]}</svg><div><b>${esc(t)}</b>${d ? `<small>${esc(d)}</small>` : ''}</div></li>`).join('')}</ol>${g.note ? `<p class="note">${g.note}</p>` : ''}`}${end}`;
+  currentGuide = id;
+  const L = t(lang);
+  const g = getGuideData(id), steps = g[phone], list = steps.shots ? L.steps.shots : steps;
+  const end = steps.paste
+    ? `<textarea id="text" aria-label="Conversation" placeholder="${esc(L.pastePlaceholder)}"></textarea><p id="paste-error" role="alert" hidden></p><button class="main" data-paste>${esc(L.seeVerdict)}</button>`
+    : steps.shots
+      ? `<p class="note">${esc(L.shotsNote)}</p><button class="main" data-shots>${esc(L.chooseShots)}</button><button class="link" data-guide="paste">${esc(L.pasteInstead)}</button>`
+      : id === 'whatsapp'
+        ? `<button class="main" data-whatsapp>${esc(L.openWhatsapp)}</button><button class="link" data-file>${esc(L.alreadyFile)}</button>`
+        : `<button class="main" data-file>${esc(L.haveFile)}</button><button class="link" data-guide="shots">${esc(L.useShots)}</button>`;
+  $('guide').innerHTML = `<button class="back" data-home>${esc(L.back)}</button><h2>${esc(g.title)}</h2>
+    ${id === 'shots' || id === 'paste' ? '' : `<div class="phones" role="group" aria-label="${esc(L.phoneAria)}">${[['iphone', 'iPhone'], ['android', 'Android']].map(([k, l]) => `<button data-phone="${k}" data-id="${id}" aria-pressed="${phone === k}">${l}</button>`).join('')}</div>`}
+    ${steps.paste ? `<p>${esc(steps.paste)}</p>` : `<ol>${list.map(([p, title, d]) => `<li><svg viewBox="0 0 72 72" aria-hidden="true">${PIC[p]}</svg><div><b>${esc(title)}</b>${d ? `<small>${esc(d)}</small>` : ''}</div></li>`).join('')}</ol>${g.note ? `<p class="note">${esc(g.note)}</p>` : ''}`}${end}`;
   show('guide');
 }
 
@@ -58,53 +112,65 @@ async function shrink(file) {
   return c.toDataURL('image/jpeg', .92).split(',')[1];
 }
 $('shots').onchange = async e => {
+  const L = t(lang);
   const files = [...e.target.files].slice(0, 20); e.target.value = '';
   if (!files.length) return;
-  if (!native?.Ocr) return fail('La lecture des captures marche dans l\'application iPhone ou Android.');
+  if (!native?.Ocr) return fail(L.shotsNativeOnly);
   const all = [];
   show('guide');
   try {
     for (const [i, f] of files.entries()) {
-      $('guide').innerHTML = `<h2>Lecture ${i + 1} sur ${files.length}</h2><progress max="${files.length}" value="${i + 1}"></progress>`;
+      $('guide').innerHTML = `<h2>${esc(L.readingShots(i + 1, files.length))}</h2><progress max="${files.length}" value="${i + 1}"></progress>`;
       all.push(readCapture((await native.Ocr.read({ base64: await shrink(f) })).lines));
     }
-  } catch { return fail('Une des captures est illisible.'); }
+  } catch { return fail(L.shotsUnreadable); }
   check(joinCaptures(all));
 };
-/* La lecture d'image peut se tromper de côté : on montre, un toucher corrige */
-function check(t) {
-  const other = t.name;
-  if (t.messages.length < 2) return fail('Pas assez de messages lisibles sur ces captures.');
+
+function check(conv) {
+  const L = t(lang);
+  const other = conv.name;
+  if (conv.messages.length < 2) return fail(L.shotsTooFew);
   const draw = () => {
-    $('guide').innerHTML = `<button class="back" data-home>← Retour</button><h2>C'est bien ça ?</h2><p>Touche une bulle si elle est du mauvais côté.</p>
-      <label class="who">L'autre s'appelle <input id="who" maxlength="30" value="${esc(t.name)}"></label>
-      <div class="bubbles">${t.messages.map((m, i) => `<button class="said ${m.sender === 'Moi' ? 'b' : 'a'}" data-flip="${i}">${esc(cut(m.text))}</button>`).join('')}</div><button class="main" data-go>Voir le verdict</button>`;
-    $('who').onchange = e => { t.name = e.target.value.trim() || other; for (const m of t.messages) if (m.sender !== 'Moi') m.sender = t.name; };
-    $('guide').querySelectorAll('[data-flip]').forEach(b => b.onclick = () => { const m = t.messages[b.dataset.flip]; m.sender = m.sender === 'Moi' ? t.name : 'Moi'; b.classList.toggle('a'); b.classList.toggle('b'); });
-    $('guide').querySelector('[data-go]').onclick = () => new Set(t.messages.map(m => m.sender)).size > 1 ? open(t) : fail('Il faut des messages des deux personnes.');
+    $('guide').innerHTML = `<button class="back" data-home>${esc(L.back)}</button><h2>${esc(L.checkTitle)}</h2><p>${esc(L.checkSub)}</p>
+      <label class="who">${esc(L.otherName)} <input id="who" maxlength="30" value="${esc(conv.name)}"></label>
+      <div class="bubbles">${conv.messages.map((m, i) => `<button class="said ${m.sender === 'Moi' ? 'b' : 'a'}" data-flip="${i}">${esc(cut(m.text))}</button>`).join('')}</div><button class="main" data-go>${esc(L.seeVerdict)}</button>`;
+    $('who').onchange = e => { conv.name = e.target.value.trim() || other; for (const m of conv.messages) if (m.sender !== 'Moi') m.sender = conv.name; };
+    $('guide').querySelectorAll('[data-flip]').forEach(b => b.onclick = () => { const m = conv.messages[b.dataset.flip]; m.sender = m.sender === 'Moi' ? conv.name : 'Moi'; b.classList.toggle('a'); b.classList.toggle('b'); });
+    $('guide').querySelector('[data-go]').onclick = () => new Set(conv.messages.map(m => m.sender)).size > 1 ? open(conv) : fail(L.needTwo);
   };
   draw(); show('guide');
 }
 
 /* --- Arrivée d'une conversation ------------------------------------------------------------------ */
-function fail(t) { $('error').textContent = t; $('error').hidden = false; show('home'); }
+function fail(msg) { $('error').textContent = msg; $('error').hidden = false; show('home'); }
 function receive(talks) {
+  const L = t(lang);
   $('error').hidden = true;
-  if (!talks.length) return fail('Aucune conversation lisible dans ce fichier. Il faut des messages de deux personnes.');
+  if (!talks.length) return fail(L.noTalks);
   if (talks.length === 1) return open(talks[0]);
-  $('guide').innerHTML = `<button class="back" data-home>← Retour</button><h2>Quelle conversation ?</h2><div class="talks">${talks.slice(0, 200).map((t, i) => `<button data-talk="${i}">${esc(t.name)}<span>${t.messages.length}</span></button>`).join('')}</div>`;
+  $('guide').innerHTML = `<button class="back" data-home>${esc(L.back)}</button><h2>${esc(L.whichTalk)}</h2><div class="talks">${talks.slice(0, 200).map((conv, i) => `<button data-talk="${i}">${esc(conv.name)}<span>${conv.messages.length}</span></button>`).join('')}</div>`;
   $('guide').querySelectorAll('[data-talk]').forEach(b => b.onclick = () => open(talks[b.dataset.talk]));
   show('guide');
 }
-async function readBuffer(buf, name) { try { receive(await parseFile(buf, name)); } catch { fail('Ce fichier est illisible. Réessaie l\'export.'); } }
+async function readBuffer(buf, name) { try { receive(await parseFile(buf, name)); } catch { fail(t(lang).badFile); } }
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) readBuffer(await f.arrayBuffer(), f.name); };
 
-async function open(t) { talk = t; talk.tone = new Map(); days = since(t.messages, 7).length >= 6 ? 7 : 0; await judge(); }
-/* Lit le ton des messages de la période, puis affiche le verdict */
+async function open(conv) {
+  talk = conv;
+  talk.tone = new Map();
+  days = since(conv.messages, 7).length >= 6 ? 7 : 0;
+  await judge();
+}
+
 async function judge() {
+  const L = t(lang);
   const mine = talk, bar = (n, all) => {
     if (talk !== mine) return;
-    if (!$('reading')) { $('guide').innerHTML = `<h2>Lecture du ton</h2><progress id="reading"></progress><p class="note">Un petit modèle lit les messages sur ton téléphone. Rien n'est envoyé.</p>`; show('guide'); }
+    if (!$('reading')) {
+      $('guide').innerHTML = `<h2>${esc(L.readingTone)}</h2><progress id="reading"></progress><p class="note">${esc(L.readingToneNote)}</p>`;
+      show('guide');
+    }
     $('reading').max = all; $('reading').value = n;
   };
   await readTone(since(mine.messages, days), mine.tone, bar);
@@ -114,81 +180,259 @@ async function judge() {
 /* --- Verdict ------------------------------------------------------------------------------------- */
 const wait = ms => ms == null ? '–' : ms < 6e4 ? '1 min' : ms < 36e5 ? Math.round(ms / 6e4) + ' min' : Math.round(ms / 36e5) + ' h';
 const cut = s => s.length > 180 ? s.slice(0, 180).trimEnd() + '…' : s;
-const day = at => at ? new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '';
-const HEALTH = [[25, 'Explosif'], [45, 'Tendu'], [65, 'Fragile'], [82, 'Plutôt sain'], [101, 'Très sain']];
+const day = at => at ? new Date(at).toLocaleDateString(lang === 'en' ? 'en-US' : 'fr-FR', { day: 'numeric', month: 'short' }) : '';
+
 function headline(r) {
+  const L = t(lang);
   const w = r.worst, x = r.best.name, top = Object.entries(w.byKind).sort((p, q) => q[1] - p[1])[0]?.[0];
-  const how = { threat: 'menace', insult: 'insulte', contempt: 'rabaisse', doubt: 'fait douter l\'autre', guilt: 'culpabilise', control: 'cherche à contrôler', blame: 'accuse en bloc', wall: 'ferme la discussion', tone: 'parle mal à l\'autre' }[top] || 'laisse l\'autre sans réponse';
-  return {
-    calm: ['Personne n\'a tort', 'Aucun mot blessant sur cette période. Voici quand même qui porte la conversation.'],
-    even: ['Match nul', `Vous vous êtes rendu coup pour coup. ${w.name} ${how}, ${x} ne laisse rien passer.`],
-    lean: [`Léger avantage à ${x}`, `Vous avez tous les deux dérapé, mais ${w.name} un peu plus : ${w.name} ${how}.`],
-    one: [`C'est plutôt ${w.name}`, `${w.name} ${how}${w.firstBlood > r.best.firstBlood ? ' et porte le plus souvent le premier coup' : ''}.`],
-    clear: [`${w.name}, sans hésiter`, `${w.name} ${how}. ${r.best.harsh ? `${x} a surtout répondu.` : `${x} n'a eu aucun mot blessant.`}`]
-  }[r.verdict];
+  const how = L.howVerb[top] || L.howVerb.fallback;
+  if (r.verdict === 'calm') return L.headlines.calm();
+  if (r.verdict === 'even') return L.headlines.even(w.name, x, how);
+  if (r.verdict === 'lean') return L.headlines.lean(w.name, x, how);
+  if (r.verdict === 'one') return L.headlines.one(w.name, x, how, w.firstBlood > r.best.firstBlood);
+  return L.headlines.clear(w.name, x, how, r.best.harsh);
 }
+
+function localizedAdvice(s) {
+  const L = t(lang);
+  const top = Object.entries(s.byKind).sort((x, y) => y[1] - x[1])[0];
+  if (top && L.adviceMap[top[0]]) return L.adviceMap[top[0]];
+  if (s.fakeSorry) return L.adviceMap.fakeSorry;
+  if (s.ignored + s.dry >= 2) return L.adviceMap.ignored;
+  return s.warmth < 15 ? L.adviceMap.cold : L.adviceMap.ok;
+}
+
+function localizedRole(roleObj, s, o) {
+  if (!roleObj) return null;
+  const L = t(lang);
+  const entry = L.rolesMap[roleObj.name];
+  if (!entry) return roleObj;
+  const [name, fmt] = entry;
+  let why = roleObj.why;
+  if (roleObj.name === "L'allumette") why = fmt(s.firstBlood, s.firstBlood + o.firstBlood);
+  else if (roleObj.name === 'Le pompier') why = fmt(s.sorry + s.repair);
+  else if (roleObj.name === 'Le mur') why = fmt(s.ignored + s.dry);
+  else if (roleObj.name === 'Le romancier') why = fmt(Math.round(s.words / Math.max(1, s.messages)));
+  else if (roleObj.name === 'Le moteur') why = fmt(s.starts);
+  else if (roleObj.name === 'Le cœur tendre') why = fmt(s.love);
+  else why = fmt();
+  return { name, why };
+}
+
 function result() {
+  const L = t(lang);
   const r = analyze(since(talk.messages, days), talk.tone) || analyze(talk.messages, talk.tone);
   const [a, b] = r.sides, cls = n => n === a.name ? 'a' : 'b', calm = r.verdict === 'calm';
   const [title, why] = headline(r), left = calm ? a.effort : a.fault, right = 100 - left;
-  const bubble = p => `<p class="said ${cls(p.who)}">${esc(cut(p.text))}</p><p class="why ${cls(p.who)}">${esc(p.who)}, ${p.why.toLowerCase()}${p.first ? ', premier coup' : ''}</p>`;
+  const healthLabel = L.healthLabels.find(h => r.health < h[0])[1];
+  lastResult = { r, title, why, left, right, healthLabel };
+
+  const bubble = p => {
+    const kindLabel = (L.kinds[p.kind] || p.why).toLowerCase();
+    return `<p class="said ${cls(p.who)}">${esc(cut(p.text))}</p><p class="why ${cls(p.who)}">${esc(p.who)}, ${esc(kindLabel)}${p.first ? esc(L.firstHitTag) : ''}</p>`;
+  };
   const dated = talk.messages.some(m => m.at), rest = r.proofs.filter(p => p !== r.spark);
-  const versus = (label, x, y, unit = '', hint = '') => x == null || y == null ? '' : `<div class="vs"><div><b>${x}${unit}</b><span>${label}</span><b>${y}${unit}</b></div><div class="bars" aria-hidden="true"><i style="width:${x / 2}%"></i><i style="width:${y / 2}%"></i></div>${hint ? `<small>${hint}</small>` : ''}</div>`;
-  const kinds = Object.keys(LABEL).map(k => [LABEL[k], a.byKind[k] || 0, b.byKind[k] || 0]).filter(([, x, y]) => x + y).sort((p, q) => q[1] + q[2] - p[1] - p[2]);
-  const most = Math.max(1, ...kinds.map(k => Math.max(k[1], k[2]))), peak = Math.max(1, ...r.timeline.map(t => Math.max(t.a, t.b)));
-  $('verdict').innerHTML = `<div class="duel" role="img" aria-label="${esc(a.name)} ${left} %, ${esc(b.name)} ${right} %"><div style="flex-grow:${left}"><span>${esc(a.name)}</span><b>${left}%</b></div><div style="flex-grow:${right}"><span>${esc(b.name)}</span><b>${right}%</b></div></div>
-    <p class="note">${calm ? 'Part de chacun dans la conversation' : `Part de tort de chacun. Fiabilité ${r.confidence}, sur ${r.count} messages.`}</p>
+  const versus = ([label, hint], x, y, unit = '') => x == null || y == null ? '' : `<div class="vs"><div><b>${x}${unit}</b><span>${esc(label)}</span><b>${y}${unit}</b></div><div class="bars" aria-hidden="true"><i style="width:${x / 2}%"></i><i style="width:${y / 2}%"></i></div>${hint ? `<small>${esc(hint)}</small>` : ''}</div>`;
+  const kinds = Object.keys(LABEL).map(k => [L.kinds[k] || LABEL[k], a.byKind[k] || 0, b.byKind[k] || 0]).filter(([, x, y]) => x + y).sort((p, q) => q[1] + q[2] - p[1] - p[2]);
+  const most = Math.max(1, ...kinds.map(k => Math.max(k[1], k[2]))), peak = Math.max(1, ...r.timeline.map(x => Math.max(x.a, x.b)));
+  const locRoles = [localizedRole(r.roles[0], a, b), localizedRole(r.roles[1], b, a)];
+  const pro = monetization.isPro(), credits = monetization.getCredits();
+  const storyBtnLabel = pro ? L.btnStoryCard : L.btnStoryCardLocked(credits);
+
+  $('verdict').innerHTML = `${talk.isDemo ? `<div class="demo-pill">${esc(L.demoBanner)}</div>` : ''}
+    <div class="duel" role="img" aria-label="${esc(a.name)} ${left} %, ${esc(b.name)} ${right} %"><div style="flex-grow:${left}"><span>${esc(a.name)}</span><b>${left}%</b></div><div style="flex-grow:${right}"><span>${esc(b.name)}</span><b>${right}%</b></div></div>
+    <p class="note">${esc(calm ? L.sharePartCalm : L.sharePartFault(L.confidence[r.confidence] || r.confidence, r.count))}</p>
     <h2>${esc(title)}</h2><p>${esc(why)}</p>
-    ${dated ? `<div class="range" role="group" aria-label="Période">${[[1, 'Dernier jour'], [7, '7 jours'], [30, '30 jours'], [0, 'Tout']].map(([d, l]) => `<button data-days="${d}" aria-pressed="${days === d}">${l}</button>`).join('')}</div>` : ''}
-    ${r.spark ? `<section><h3>Ce qui a mis le feu</h3>${bubble(r.spark)}</section>` : ''}
-    <section class="health"><h3>État de la relation : ${HEALTH.find(h => r.health < h[0])[1]}</h3><div class="meter" role="img" aria-label="${r.health} sur 100"><i style="left:${r.health}%"></i></div></section>
-    <section><h3>Face à face</h3>
-      ${versus('Toxicité', a.toxicity, b.toxicity, '', 'Mots durs, rapportés au nombre de messages')}
-      ${versus('Écoute', a.listening, b.listening, '', 'Répond aux questions et aux longs messages')}
-      ${versus('Tendresse', a.warmth, b.warmth, '', 'Mots doux, excuses et gestes d\'apaisement')}
-      ${versus('Effort', a.effort, b.effort, '%', 'Qui écrit et relance le plus')}</section>
-    ${kinds.length ? `<section><h3>Qui fait quoi</h3><div class="kinds">${kinds.map(([l, x, y]) => `<div><i class="a" style="width:${x / most * 100}%"></i><span>${l}</span><i class="b" style="width:${y / most * 100}%"></i></div>`).join('')}</div></section>` : ''}
-    ${r.timeline.length && r.proofs.length > 1 ? `<section><h3>Quand ça chauffe</h3><div class="time" role="img" aria-label="Tension dans le temps">${r.timeline.map(t => `<div><i class="a" style="height:${t.a / peak * 100}%"></i><i class="b" style="height:${t.b / peak * 100}%"></i></div>`).join('')}</div><div class="ends"><span>${day(r.timeline[0].at) || 'Début'}</span><span>${day(talk.messages.at(-1).at) || 'Fin'}</span></div></section>` : ''}
-    ${r.roles.some(Boolean) ? `<section><h3>Vos rôles</h3><div class="roles">${r.roles.map((x, i) => x ? `<div class="${'ab'[i]}"><small>${esc(r.sides[i].name)}</small><b>${x.name}</b><p>${esc(x.why)}</p></div>` : '').join('')}</div></section>` : ''}
-    ${r.fights.length ? `<section><h3>${r.fights.length > 1 ? `${r.fights.length} disputes` : 'La dispute'}</h3>${r.fights.slice(0, 3).map(f => `<div class="fight">${f.at ? `<b>${day(f.at)}</b>` : ''}<p>${esc(f.start.who)} commence, ${f.harder === f.start.who ? 'et va le plus loin' : `${esc(f.harder)} va plus loin`}. ${f.calmedBy ? `${esc(f.calmedBy)} calme le jeu.` : 'Personne ne calme le jeu.'}</p></div>`).join('')}</section>` : ''}
-    ${rest.length ? `<details><summary>Toutes les preuves (${rest.length})</summary>${rest.map(bubble).join('')}</details>` : ''}
-    <section><h3>Et maintenant</h3><p class="tip a"><b>${esc(a.name)}</b> ${esc(r.advice[0])}</p><p class="tip b"><b>${esc(b.name)}</b> ${esc(r.advice[1])}</p></section>
-    <table><thead><tr><th>En chiffres</th><th scope="col">${esc(a.name)}</th><th scope="col">${esc(b.name)}</th></tr></thead><tbody>
-      ${[['Messages', a.messages, b.messages], ['Mots par message', Math.round(a.words / a.messages), Math.round(b.words / b.messages)],
-        ...(dated ? [['Répond en', wait(a.delay), wait(b.delay)], ['Relance la discussion', a.starts, b.starts]] : []),
-        ['Premiers coups', a.firstBlood, b.firstBlood], ['Excuses sincères', a.sorry, b.sorry], ['« Désolé, mais »', a.fakeSorry, b.fakeSorry], ['Questions ignorées', a.ignored, b.ignored]]
-        .map(([l, x, y]) => `<tr><th scope="row">${l}</th><td>${x}</td><td>${y}</td></tr>`).join('')}</tbody></table>
-    ${r.others > 0 ? `<p class="note">Groupe : seules les deux personnes les plus actives sont comparées.</p>` : ''}
-    ${r.doubts.length ? `<p class="note">${r.doubts.length} phrase${r.doubts.length > 1 ? 's' : ''} dure${r.doubts.length > 1 ? 's' : ''} prise${r.doubts.length > 1 ? 's' : ''} pour une blague ou une citation, donc peu comptée${r.doubts.length > 1 ? 's' : ''}.</p>` : ''}
-    <p class="note">Calculé sur ton téléphone à partir des mots écrits. L'ironie et ce qui s'est passé en dehors des messages lui échappent.</p>
-    <button class="main" data-share>Partager le verdict</button><button class="link" data-home>Autre conversation</button>`;
-  $('verdict').querySelector('[data-share]').onclick = () => share(`ChatVerdict : ${title}. ${calm ? '' : `${a.name} ${a.fault} %, ${b.name} ${b.fault} %. `}État de la relation : ${r.health}/100.`);
+    ${dated ? `<div class="range" role="group" aria-label="${esc(L.rangeAria)}">${L.ranges.map(([d, l]) => `<button data-days="${d}" aria-pressed="${days === d}">${esc(l)}</button>`).join('')}</div>` : ''}
+    ${r.spark ? `<section><h3>${esc(L.sparkTitle)}</h3>${bubble(r.spark)}</section>` : ''}
+    <section class="health"><h3>${esc(L.healthTitle(healthLabel))}</h3><div class="meter" role="img" aria-label="${r.health} / 100"><i style="left:${r.health}%"></i></div></section>
+    <section><h3>${esc(L.faceToFace)}</h3>
+      ${versus(L.toxicity, a.toxicity, b.toxicity)}
+      ${versus(L.listening, a.listening, b.listening)}
+      ${versus(L.warmth, a.warmth, b.warmth)}
+      ${versus(L.effort, a.effort, b.effort, '%')}</section>
+    ${kinds.length ? `<section><h3>${esc(L.whoDoesWhat)}</h3><div class="kinds">${kinds.map(([l, x, y]) => `<div><i class="a" style="width:${x / most * 100}%"></i><span>${esc(l)}</span><i class="b" style="width:${y / most * 100}%"></i></div>`).join('')}</div></section>` : ''}
+    ${r.timeline.length && r.proofs.length > 1 ? `<section><h3>${esc(L.whenHeats)}</h3><div class="time" role="img" aria-label="${esc(L.whenHeats)}">${r.timeline.map(x => `<div><i class="a" style="height:${x.a / peak * 100}%"></i><i class="b" style="height:${x.b / peak * 100}%"></i></div>`).join('')}</div><div class="ends"><span>${esc(day(r.timeline[0].at) || L.startLabel)}</span><span>${esc(day(talk.messages.at(-1).at) || L.endLabel)}</span></div></section>` : ''}
+    ${locRoles.some(Boolean) ? `<section><h3>${esc(L.rolesTitle)}</h3><div class="roles">${locRoles.map((x, i) => x ? `<div class="${'ab'[i]}"><small>${esc(r.sides[i].name)}</small><b>${esc(x.name)}</b><p>${esc(x.why)}</p></div>` : '').join('')}</div></section>` : ''}
+    ${r.fights.length ? `<section><h3>${esc(r.fights.length > 1 ? L.fightsMany(r.fights.length) : L.fightsOne)}</h3>${r.fights.slice(0, 3).map(f => `<div class="fight">${f.at ? `<b>${esc(day(f.at))}</b>` : ''}<p>${esc(L.fightLine(f.start.who, f.harder === f.start.who, f.harder, f.calmedBy))}</p></div>`).join('')}</section>` : ''}
+    ${rest.length ? `<details><summary>${esc(L.allProofs(rest.length))}</summary>${rest.map(bubble).join('')}</details>` : ''}
+    <section><h3>${esc(L.andNow)}</h3><p class="tip a"><b>${esc(a.name)}</b> ${esc(localizedAdvice(a))}</p><p class="tip b"><b>${esc(b.name)}</b> ${esc(localizedAdvice(b))}</p></section>
+    <table><thead><tr><th>${esc(L.inNumbers)}</th><th scope="col">${esc(a.name)}</th><th scope="col">${esc(b.name)}</th></tr></thead><tbody>
+      ${[[L.rowMessages, a.messages, b.messages], [L.rowWordsPerMsg, Math.round(a.words / a.messages), Math.round(b.words / b.messages)],
+        ...(dated ? [[L.rowReplyTime, wait(a.delay), wait(b.delay)], [L.rowStarts, a.starts, b.starts]] : []),
+        [L.rowFirstBlood, a.firstBlood, b.firstBlood], [L.rowSorry, a.sorry, b.sorry], [L.rowFakeSorry, a.fakeSorry, b.fakeSorry], [L.rowIgnored, a.ignored, b.ignored]]
+        .map(([l, x, y]) => `<tr><th scope="row">${esc(l)}</th><td>${x}</td><td>${y}</td></tr>`).join('')}</tbody></table>
+    ${r.others > 0 ? `<p class="note">${esc(L.groupNote)}</p>` : ''}
+    ${r.doubts.length ? `<p class="note">${esc(L.doubtsNote(r.doubts.length))}</p>` : ''}
+    <p class="note">${esc(L.disclaimerNote)} <button class="legal-link" data-legal>${esc(L.legalLink)}</button></p>
+    <div class="verdict-actions">
+      <button class="main" data-story-card>${esc(storyBtnLabel)}</button>
+      <button class="secondary" data-save-history>${esc(L.btnSaveHistory)}</button>
+      <button class="secondary" data-share>${esc(L.btnShare)}</button>
+      <button class="link" data-home>${esc(L.btnAnother)}</button>
+    </div>`;
+
+  $('verdict').querySelector('[data-share]').onclick = () => share(`ChatVerdict: ${title}. ${calm ? '' : `${a.name} ${a.fault}%, ${b.name} ${b.fault}%. `}${L.healthTitle(healthLabel)} (${r.health}/100).`);
+  $('verdict').querySelector('[data-story-card]').onclick = exportStoryCard;
+  $('verdict').querySelector('[data-save-history]').onclick = e => {
+    const res = monetization.saveVerdictToHistory({
+      title, sideA: a.name, sideB: b.name, faultA: left, faultB: right, health: r.health, count: r.count
+    });
+    e.currentTarget.textContent = L.savedHistoryDone;
+    if (res.limited) openPaywall();
+  };
   show('verdict');
 }
-async function share(text) {
-  try { if (native?.Share) await native.Share.share({ text }); else if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); alert('Verdict copié.'); } } catch { /* annulé */ }
+
+async function exportStoryCard() {
+  if (!lastResult) return;
+  if (!monetization.canExportStoryCard()) return openPaywall();
+  const use = monetization.consumeStoryCredit();
+  if (!use.ok) return openPaywall();
+
+  const { r, title, why, left, right, healthLabel } = lastResult;
+  const [a, b] = r.sides;
+  const canvas = renderStoryCardCanvas({
+    sideA: a.name, sideB: b.name, leftPct: left, rightPct: right, title, why,
+    health: r.health, healthLabel, sparkText: r.spark?.text || '', sparkWho: r.spark?.who || '', lang
+  });
+  const dataUrl = canvas.toDataURL('image/png');
+  const fileName = 'ChatVerdict-Story.png';
+  try {
+    if (native?.Filesystem && native?.Share) {
+      const b64 = dataUrl.split(',')[1];
+      const { uri } = await native.Filesystem.writeFile({ path: fileName, data: b64, directory: 'CACHE' });
+      await native.Share.share({ files: [uri], title: 'ChatVerdict Story Card' });
+      await native.Filesystem.deleteFile({ path: fileName, directory: 'CACHE' }).catch(() => {});
+    } else {
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = fileName;
+      link.click();
+    }
+  } catch { /* user cancelled share */ }
+  result(); // refresh remaining credits count on button
 }
 
-document.addEventListener('click', e => {
+async function share(text) {
+  try {
+    if (native?.Share) await native.Share.share({ text });
+    else if (navigator.share) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); alert(t(lang).copiedVerdict); }
+  } catch { /* annulé */ }
+}
+
+/* --- Modals: Legal/License, Paywall, Local History ---------------------------------------------- */
+function openLegal() {
+  const L = t(lang).legal;
+  const d = $('legal-dialog');
+  d.innerHTML = `<div class="modal-head"><h2>${esc(L.title)}</h2><button class="modal-close" data-close-modal aria-label="${esc(L.close)}">✕</button></div>
+    <h3>${esc(L.entertainmentTitle)}</h3><p>${esc(L.entertainmentBody)}</p>
+    <h3>${esc(L.privacyTitle)}</h3><p>${esc(L.privacyBody)}</p>
+    <h3>${esc(L.licenseTitle)}</h3><p>${esc(L.licenseBody)}</p>
+    <h3>${esc(L.termsTitle)}</h3><p>${esc(L.termsBody)}</p>
+    <button class="main" style="margin-top:16px" data-close-modal>${esc(L.close)}</button>`;
+  d.showModal();
+}
+
+function openPaywall(statusMsg = '') {
+  const L = t(lang).paywall;
+  const pro = monetization.isPro(), credits = monetization.getCredits();
+  const d = $('paywall-dialog');
+  d.innerHTML = `<div class="modal-head"><h2>${esc(L.title)}</h2><button class="modal-close" data-close-modal aria-label="${esc(L.close)}">✕</button></div>
+    <p>${esc(L.subtitle)}</p>
+    ${statusMsg ? `<div class="status-msg">${esc(statusMsg)}</div>` : ''}
+    ${pro ? `<div class="status-msg">${esc(L.activeStatus)}</div>` : ''}
+    <p class="note" style="margin-top:8px"><b>${esc(L.creditsLabel(credits))}</b></p>
+    <ul class="perk-list">${L.perks.map(p => `<li>${esc(p)}</li>`).join('')}</ul>
+    <button class="plan-card best" data-buy="PRO_ANNUAL"><b>${esc(L.annualLabel)}</b><span>${esc(L.annualPrice)}</span></button>
+    <button class="plan-card" data-buy="PRO_MONTHLY"><b>${esc(L.monthlyLabel)}</b><span>${esc(L.monthlyPrice)}</span></button>
+    <p class="note" style="margin:10px 0 6px">${esc(L.packTitle)}</p>
+    <button class="secondary" data-buy="CREDITS_5" style="margin-bottom:8px">${esc(L.packBtn)}</button>
+    <button class="secondary" data-reward-ad style="margin-bottom:8px">${esc(L.rewardBtn)}</button>
+    <button class="link" style="width:100%" data-restore>${esc(L.restoreBtn)}</button>
+    <p class="disclosure">${esc(L.disclosure)}</p>
+    <p class="disclosure">${esc(L.adNotice)}</p>
+    <button class="legal-link" style="width:100%" data-legal>${esc(t(lang).legalLink)}</button>`;
+  if (!d.open) d.showModal();
+}
+
+function openHistory() {
+  const L = t(lang).history;
+  const list = monetization.getHistory();
+  const d = $('history-dialog');
+  d.innerHTML = `<div class="modal-head"><h2>${esc(L.title)}</h2><button class="modal-close" data-close-modal aria-label="${esc(L.close)}">✕</button></div>
+    ${!monetization.isPro() ? `<p class="note" style="margin-bottom:8px">${esc(L.proLimit)}</p>` : ''}
+    ${list.length
+      ? list.map(item => `<div class="history-item"><b>${esc(item.title)}</b><small>${esc(item.sideA)} ${item.faultA}% · ${esc(item.sideB)} ${item.faultB}% · ❤️ ${item.health}/100 · ${esc(day(item.savedAt))}</small></div>`).join('')
+      : `<p class="note">${esc(L.empty)}</p>`}
+    <div style="display:flex;gap:10px;margin-top:16px">
+      ${list.length ? `<button class="secondary" data-clear-history>${esc(L.clear)}</button>` : ''}
+      <button class="main" data-close-modal>${esc(L.close)}</button>
+    </div>`;
+  d.showModal();
+}
+
+/* --- Global Click Handler ----------------------------------------------------------------------- */
+document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
-  if (d.guide) guide(d.guide);
+  if ('lang' in d) {
+    lang = saveLang(lang === 'fr' ? 'en' : 'fr');
+    syncChrome();
+    if (currentView === 'guide' && currentGuide) guide(currentGuide);
+    else if (currentView === 'verdict' && talk) result();
+  } else if ('demo' in d) {
+    $('error').hidden = true;
+    await open(getDemoConversation(lang));
+  } else if ('legal' in d) {
+    openLegal();
+  } else if ('paywall' in d) {
+    openPaywall();
+  } else if ('history' in d) {
+    openHistory();
+  } else if ('closeModal' in d) {
+    b.closest('dialog')?.close();
+  } else if (d.buy) {
+    const res = await monetization.purchase(d.buy);
+    syncChrome();
+    if (currentView === 'verdict' && talk) result();
+    openPaywall(res.ok ? (lang === 'en' ? 'Purchase unlocked!' : 'Achat débloqué !') : (res.error || 'Error'));
+  } else if ('rewardAd' in d) {
+    const res = await monetization.watchRewardedAd();
+    if (currentView === 'verdict' && talk) result();
+    openPaywall(res.ok ? (lang === 'en' ? '+1 Story credit added!' : '+1 crédit Story ajouté !') : '');
+  } else if ('restore' in d) {
+    const res = await monetization.restorePurchases();
+    syncChrome();
+    if (currentView === 'verdict' && talk) result();
+    openPaywall(res.restored
+      ? (lang === 'en' ? 'Pro subscription restored!' : 'Abonnement Pro restauré !')
+      : (lang === 'en' ? 'No previous Pro purchase found.' : 'Aucun achat Pro précédent trouvé.'));
+  } else if ('clearHistory' in d) {
+    monetization.clearHistory();
+    openHistory();
+  } else if (d.guide) guide(d.guide);
   else if (d.phone) { phone = d.phone; guide(d.id); }
-  else if ('home' in d) { talk = null; show('home'); }
+  else if ('home' in d) { talk = null; currentGuide = null; show('home'); }
   else if ('file' in d) $('file').click();
   else if ('shots' in d) $('shots').click();
   else if ('whatsapp' in d) location.href = 'whatsapp://';
   else if ('days' in d) { days = +d.days; const y = scrollY; judge().then(() => scrollTo(0, y)); }
-  else if ('paste' in d) { const t = parseText($('text').value); if (t.length) receive(t); else { $('paste-error').textContent = 'Il faut deux prénoms différents, un message par ligne.'; $('paste-error').hidden = false; } }
+  else if ('paste' in d) {
+    const parsed = parseText($('text').value);
+    if (parsed.length) receive(parsed);
+    else { $('paste-error').textContent = t(lang).pasteErr; $('paste-error').hidden = false; }
+  }
 });
 
 /* --- Fichier partagé depuis une autre application ------------------------------------------------ */
 const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
-async function fromUrl(url) {            // iPhone : « Ouvrir dans ChatVerdict »
+async function fromUrl(url) {
   if (!url?.startsWith('file:')) return;
-  try { const { data } = await native.Filesystem.readFile({ path: url }); await readBuffer(bytes(data), decodeURIComponent(url)); } catch { fail('Fichier reçu illisible. Réessaie l\'export.'); }
+  try { const { data } = await native.Filesystem.readFile({ path: url }); await readBuffer(bytes(data), decodeURIComponent(url)); } catch { fail(t(lang).badShared); }
 }
-async function fromInbox() {              // Android : MainActivity dépose le fichier ici
+async function fromInbox() {
   try {
     const { data } = await native.Filesystem.readFile({ path: 'shared.bin', directory: 'CACHE' });
     await native.Filesystem.deleteFile({ path: 'shared.bin', directory: 'CACHE' });
@@ -201,3 +445,6 @@ if (native) {
   window.addEventListener('sharedFile', fromInbox);
   if (window.Capacitor.getPlatform() === 'android') fromInbox();
 }
+
+syncChrome();
+if (!monetization.isPro()) monetization.showBannerAd();

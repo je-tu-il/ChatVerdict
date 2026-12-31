@@ -92,3 +92,75 @@ test('une insulte sur quelqu\'un d\'autre ne compte pas', () => {
   const harsh = text => analyze([{ sender: 'A', text }, { sender: 'B', text: 'ah' }]).sides.find(s => s.name === 'A').harsh;
   assert.equal(harsh('le prof est un connard'), 0); assert.ok(harsh('connard') > 0); assert.ok(harsh("la vérité est que t'es un connard") > 0);
 });
+
+import { getDemoConversation } from '../src/demo.js';
+import { createMonetization, PRODUCTS } from '../src/monetization.js';
+import { t, detectLang, saveLang } from '../src/i18n.js';
+
+test('démo 1-clic FR et EN : étincelle, chronologie, rôles et disputes complets', () => {
+  for (const lang of ['fr', 'en']) {
+    const demo = getDemoConversation(lang, 1770000000000);
+    assert.equal(demo.isDemo, true);
+    assert.ok(demo.messages.length >= 20);
+    const r = analyze(demo.messages);
+    assert.ok(r && r.verdict !== 'calm', `${lang} verdict should not be calm`);
+    assert.ok(r.spark, `${lang} should detect spark`);
+    assert.ok(r.proofs.length >= 3, `${lang} should have multiple proofs`);
+    assert.ok(r.timeline.length >= 4, `${lang} should render timeline`);
+    assert.ok(r.fights.length >= 1, `${lang} should detect fight`);
+    assert.ok(r.roles.some(Boolean), `${lang} should assign roles`);
+    assert.ok(r.doubts.length >= 1, `${lang} should detect humorous doubt`);
+  }
+});
+
+test('monétisation hybride : crédits, Pro, restauration, historique et mentions légales', async () => {
+  const m = createMonetization({ platform: 'web', plugins: null });
+  assert.equal(m.isPro(), false);
+  assert.equal(m.getCredits(), 1);
+  assert.equal(m.canExportStoryCard(), true);
+  assert.equal(m.consumeStoryCredit().via, 'credit');
+  assert.equal(m.getCredits(), 0);
+  assert.equal(m.canExportStoryCard(), false);
+
+  // Rewarded ad fallback grants +1 credit
+  const rw = await m.watchRewardedAd();
+  assert.equal(rw.ok, true);
+  assert.equal(m.getCredits(), 1);
+
+  // Consumable 5-pack
+  const pack = await m.purchase('CREDITS_5');
+  assert.equal(pack.ok, true);
+  assert.equal(pack.product.id, PRODUCTS.CREDITS_5.id);
+  assert.equal(m.getCredits(), 6);
+
+  // Free history limited to 1 item
+  m.saveVerdictToHistory({ title: 'First', sideA: 'A', sideB: 'B', faultA: 70, faultB: 30, health: 45, count: 20 });
+  const second = m.saveVerdictToHistory({ title: 'Second', sideA: 'A', sideB: 'B', faultA: 60, faultB: 40, health: 55, count: 18 });
+  assert.equal(second.limited, true);
+  assert.equal(m.getHistory().length, 1);
+
+  // Banner ad shown on free tier, blocked on Pro
+  assert.equal((await m.showBannerAd()).shown, true);
+  const sub = await m.purchase('PRO_ANNUAL');
+  assert.equal(sub.ok, true);
+  assert.equal(m.isPro(), true);
+  assert.equal((await m.showBannerAd()).shown, false);
+  assert.equal(m.consumeStoryCredit().via, 'pro');
+
+  // Pro allows unlimited history & restore purchases works
+  m.saveVerdictToHistory({ title: 'Third', sideA: 'A', sideB: 'B', faultA: 55, faultB: 45, health: 65, count: 30 });
+  assert.equal(m.getHistory().length, 2);
+  const restored = await m.restorePurchases();
+  assert.equal(restored.ok, true);
+  assert.equal(restored.restored, true);
+  assert.match(m.getAutoRenewalDisclosure('fr'), /24 h|24 heures/);
+  assert.match(m.getAutoRenewalDisclosure('en'), /24 hours/);
+
+  // i18n helper sanity
+  const mem = new Map();
+  const fakeStore = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  saveLang('en', fakeStore);
+  assert.equal(detectLang(fakeStore), 'en');
+  assert.ok(t('en').legal.licenseBody.includes('Open RAIL++-M'));
+  assert.ok(t('fr').legal.licenseBody.includes('Open RAIL++-M'));
+});

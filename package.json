@@ -1,6 +1,6 @@
 {
   "name": "chatverdict",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Importe une conversation WhatsApp, Instagram ou SMS et vois qui a envenimé la discussion",
   "type": "module",
   "main": "server.js",

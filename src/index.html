@@ -4,26 +4,53 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ff5a3c">
-  <meta name="description" content="Importe une conversation, vois qui a envenimé la discussion.">
+  <meta name="description" content="Importe une conversation, vois qui a envenimé la discussion — 100 % sur ton téléphone.">
   <title>ChatVerdict</title>
   <link rel="icon" href="app-icon.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <header class="topbar">
+    <span class="brand">ChatVerdict</span>
+    <div class="topbar-actions">
+      <button class="pill" data-history id="btn-history">Historique</button>
+      <button class="pill pill-pro" data-paywall id="btn-pro">Pro</button>
+      <button class="pill" data-lang id="btn-lang" aria-label="Switch to English">🇬🇧 EN</button>
+    </div>
+  </header>
+
   <main id="home">
-    <div class="split" aria-hidden="true"><i>Toi</i><i>Moi</i></div>
-    <h1>Alors,<br>qui a tort&nbsp;?</h1>
+    <div class="split" aria-hidden="true"><i id="split-a">Toi</i><i id="split-b">Moi</i></div>
+    <h1 id="hero-title">Alors,<br>qui a tort&nbsp;?</h1>
+    <button class="demo-btn" data-demo id="btn-demo">
+      <span id="demo-label">⚡ Essayer une démo (1 clic)</span>
+      <small id="demo-sub">Démo instantanée · Aucun export requis</small>
+    </button>
     <nav>
-      <button class="main" data-guide="whatsapp">WhatsApp</button>
-      <button data-guide="instagram">Instagram</button>
-      <button data-guide="sms">SMS</button>
-      <button class="wide" data-guide="shots">Captures d'écran</button>
+      <button class="main" data-guide="whatsapp" id="nav-wa">WhatsApp</button>
+      <button data-guide="instagram" id="nav-ig">Instagram</button>
+      <button data-guide="sms" id="nav-sms">SMS</button>
+      <button class="wide" data-guide="shots" id="nav-shots">Captures d'écran</button>
     </nav>
     <p id="error" role="alert" hidden></p>
-    <small>Ta conversation reste sur ton téléphone.</small>
+    <footer class="home-footer">
+      <small id="privacy-small">100 % sur ton téléphone · Divertissement uniquement</small>
+      <button class="legal-link" data-legal id="btn-legal">Confidentialité, Conditions & Licence IA</button>
+    </footer>
   </main>
+
   <main id="guide" hidden></main>
   <main id="verdict" hidden></main>
+
+  <aside id="ad-banner" class="ad-banner" hidden>
+    <span id="ad-banner-text">Ad · ChatVerdict Free</span>
+    <button class="pill" data-paywall id="ad-remove-btn">Sans pub</button>
+  </aside>
+
+  <dialog id="legal-dialog" class="modal" aria-label="Confidentialité et Licence"></dialog>
+  <dialog id="paywall-dialog" class="modal" aria-label="ChatVerdict Pro"></dialog>
+  <dialog id="history-dialog" class="modal" aria-label="Historique local"></dialog>
+
   <input id="file" type="file" accept=".txt,.zip,.json,.xml,text/plain,application/zip" hidden>
   <input id="shots" type="file" accept="image/*" multiple hidden>
   <script type="module" src="app.js"></script>

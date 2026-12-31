@@ -69,10 +69,12 @@ jobs:
           cp $GITHUB_WORKSPACE/app-icon.png ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
           test "$(grep -c ChatverdictOcr ios/App/Podfile)" -gt 0
           bash $GITHUB_WORKSPACE/mobile/ios-plist.sh ios/App/App/Info.plist
+          cp $GITHUB_WORKSPACE/mobile/PrivacyInfo.xcprivacy ios/App/App/PrivacyInfo.xcprivacy
           npx cap sync ios
           cd ios/App
-          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build MARKETING_VERSION=1.1.0 CURRENT_PROJECT_VERSION=2 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build MARKETING_VERSION=1.2.0 CURRENT_PROJECT_VERSION=3 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
           mkdir -p Payload && cp -r build/Build/Products/Release-iphoneos/App.app Payload/
+          cp $GITHUB_WORKSPACE/mobile/PrivacyInfo.xcprivacy Payload/App.app/PrivacyInfo.xcprivacy
           zip -qr $GITHUB_WORKSPACE/ChatVerdict.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: ios-ipa, path: ChatVerdict.ipa }
